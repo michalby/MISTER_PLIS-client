@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MISTER PLIS</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <svg class="egg" viewBox="0 0 34 42" aria-hidden="true">
+    <defs><linearGradient id="egg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#f9a8d4"/><stop offset="1" stop-color="#93c5fd"/></linearGradient></defs>
+    <path d="M17 1.5C8.6 1.5 2 15 2 24.5 2 33.6 8.7 40.5 17 40.5S32 33.6 32 24.5C32 15 25.4 1.5 17 1.5z" fill="url(#egg)"/>
+  </svg>
+  <h1>MISTER PLIS</h1>
+
+  <section id="channel" hidden>
+    <p>MISTER PLIS runs on this computer, with or without a network, and syncs with your lab's server whenever it can
+      reach it. Which versions should it use?</p>
+    <div class="choices">
+      <button type="button" data-channel="stable" class="choice">
+        <strong>Stable</strong><span>Tested versions, used by the labs. Choose this one.</span>
+      </button>
+      <button type="button" data-channel="beta" class="choice">
+        <strong>Beta</strong><span>The newest versions, before they are tested for long. For those who help test.</span>
+      </button>
+    </div>
+    <p class="muted">The first start downloads MISTER PLIS (about 150 MB with its packages), so it needs the internet
+      once. You can change the choice later in the menu of the MISTER PLIS icon.</p>
+  </section>
+
+  <section id="work">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="line">Starting…</p>
+    <ol id="steps"></ol>
+  </section>
+
+  <section id="error" hidden>
+    <p class="bad">MISTER PLIS couldn't start.</p>
+    <pre id="error-text"></pre>
+    <div class="row">
+      <button type="button" id="retry">Try again</button>
+      <button type="button" id="logs" class="ghost">Show the log files</button>
+    </div>
+  </section>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>

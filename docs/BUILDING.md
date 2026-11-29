@@ -1,0 +1,61 @@
+# Building the installers
+
+The installers are built **on the system they are for**: the Mac app on a Mac, the Windows installer on Windows (no CI:
+built by hand, as MISTER PLIS's releases are).
+
+## What you need
+
+| | Mac | Windows |
+|---|---|---|
+| Rust | `curl https://sh.rustup.rs -sSf \| sh`, then `rustup target add aarch64-apple-darwin x86_64-apple-darwin` | [rustup-init.exe](https://rustup.rs) (with the "Desktop development with C++" tools it offers) |
+| Node.js | 20 or newer (`brew install node`) | 20 or newer ([nodejs.org](https://nodejs.org)) |
+| Other | Xcode's Command Line Tools (`xcode-select --install`) | WebView2 (part of Windows 10/11) |
+
+Then, once, in this folder: `npm install` (Tauri's command-line tool, pinned in `package.json`).
+
+## Mac: one app for Apple Silicon and Intel
+
+```bash
+./scripts/fetch-python.sh mac
+```
+
+```bash
+npm run build:mac
+```
+
+The installer is `src-tauri/target/universal-apple-darwin/release/bundle/dmg/MISTER PLIS_<version>_universal.dmg`. It
+is not signed: people open it once as docs/INSTALLING.md says. (To sign later: an Apple Developer ID in
+`bundle.macOS.signingIdentity` of `src-tauri/tauri.conf.json`, and notarisation — nothing else changes.)
+
+## Windows x64
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\fetch-python.ps1
+```
+
+```powershell
+npm run build:windows
+```
+
+The installer is `src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\MISTER PLIS_<version>_x64-setup.exe`
+(an install for the current user, no administrator needed). Unsigned: SmartScreen's *More info → Run anyway*.
+
+## Trying it while developing
+
+```bash
+./scripts/fetch-python.sh mac
+```
+
+```bash
+MISTER_PLIS_BRANCH=my-branch npm run dev
+```
+
+`MISTER_PLIS_BRANCH` makes the app follow a branch of your own instead of stable / beta, and `MISTER_PLIS_REPO=owner/name`
+a fork. On Linux (`./scripts/fetch-python.sh linux`, with Tauri's Linux packages: webkit2gtk-4.1, gtk3,
+libayatana-appindicator) the app runs too, for trying it; Linux isn't one of its systems.
+
+## A new version of the app
+
+Raise `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json` together, add a line to
+`CHANGELOG.md`, build both installers and hand them out. The app itself doesn't update the shell (MISTER PLIS's code
+updates by itself); a new shell is needed only for a change here, or a newer Python (`scripts/fetch-python.*`).

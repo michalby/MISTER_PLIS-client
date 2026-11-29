@@ -1,0 +1,146 @@
+//! MISTER PLIS itself, on this computer (`role = "client"`): started on 127.0.0.1 at a free port with a one-off launch
+//! secret, so that only this app's window (and the app itself, by a header) can use it. The contract with MISTER PLIS
+//! is SHELL_API (docs/CLIENT.md in MISTER_PLIS).
+
+use std::fs;
+use std::net::TcpListener;
+use std::process::{Child, Stdio};
+use std::time::{Duration, Instant};
+
+use rand::Rng;
+use serde_json::Value;
+
+use crate::paths::Paths;
+use crate::proc::command;
+
+pub const SHELL_API: u32 = 1;
+
+pub struct Running {
+    pub child: Child,
+    pub port: u16,
+    pub secret: String,
+}
+
+impl Running {
+    pub fn base(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+    /// The address the window opens: the first page, with the launch secret (the app turns it into a cookie).
+    pub fn window_url(&self) -> String {
+        format!("{}/?launch={}", self.base(), self.secret)
+    }
+}
+
+fn free_port() -> Result<u16, String> {
+    let l = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    Ok(l.local_addr().map_err(|e| e.to_string())?.port())
+}
+
+/// MISTER PLIS's config.toml for a laptop, written once: the rest comes from the lab's server.
+pub fn ensure_config(paths: &Paths) -> Result<(), String> {
+    let inst = paths.instance();
+    fs::create_dir_all(inst.join("logs")).map_err(|e| e.to_string())?;
+    let cfg = inst.join("config.toml");
+    if !cfg.exists() {
+        fs::write(&cfg, "# MISTER PLIS on this computer, synced with the lab's server (written by the client app)\nrole = \"client\"\n")
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn start(paths: &Paths, commit: &str) -> Result<Running, String> {
+    ensure_config(paths)?;
+    let port = free_port()?;
+    let secret: String = rand::thread_rng()
+        .sample_iter(&rand::distributions::Alphanumeric)
+        .take(40)
+        .map(char::from)
+        .collect();
+    let log = paths.logs().join("client-app.log");
+    let out = fs::OpenOptions::new().create(true).append(true).open(&log).map_err(|e| e.to_string())?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    let child = command(&paths.venv_python(commit))
+        .args(["-m", "mister_plis", "--host", "127.0.0.1", "--port"])
+        .arg(port.to_string())
+        .current_dir(paths.version(commit).join("code"))
+        .env("MISTER_PLIS_HOME", paths.instance())
+        .env("MISTER_PLIS_ROLE", "client")
+        .env("MISTER_PLIS_LAUNCH_SECRET", &secret)
+        .env("MISTER_PLIS_SHELL_API", SHELL_API.to_string())
+        .env("MISTER_PLIS_COMMIT", commit) // no git here: the app says which commit it runs
+        .env("PYTHONUNBUFFERED", "1")
+        .env("PYTHONUTF8", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(out))
+        .stderr(Stdio::from(err))
+        .spawn()
+        .map_err(|e| format!("MISTER PLIS couldn't start: {e}"))?;
+    Ok(Running { child, port, secret })
+}
+
+fn client() -> reqwest::blocking::Client {
+    reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .no_proxy()
+        .build()
+        .expect("an HTTP client")
+}
+
+/// Wait until MISTER PLIS answers (or has stopped: then the end of its log says why).
+pub fn wait_ready(r: &mut Running, paths: &Paths, timeout: Duration) -> Result<(), String> {
+    let start = Instant::now();
+    let c = client();
+    while start.elapsed() < timeout {
+        if let Ok(Some(status)) = r.child.try_wait() {
+            return Err(format!("MISTER PLIS stopped ({status}).\n\n{}", log_tail(paths, 25)));
+        }
+        if let Ok(resp) = c.get(format!("{}/api/version", r.base())).send() {
+            if resp.status().is_success() {
+                return Ok(());
+            }
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    Err(format!("MISTER PLIS didn't answer within {} s.\n\n{}", timeout.as_secs(), log_tail(paths, 25)))
+}
+
+pub fn log_tail(paths: &Paths, lines: usize) -> String {
+    let text = fs::read_to_string(paths.logs().join("client-app.log")).unwrap_or_default();
+    let all: Vec<&str> = text.lines().collect();
+    all[all.len().saturating_sub(lines)..].join("\n")
+}
+
+/// Ask MISTER PLIS something (`/api/client/…`) as the app itself.
+pub fn api(r: &Running, method: &str, path: &str, body: Option<Value>) -> Result<Value, (u16, String)> {
+    let c = client();
+    let url = format!("{}{}", r.base(), path);
+    let req = match method {
+        "POST" => c.post(url).json(&body.unwrap_or(Value::Object(Default::default()))),
+        _ => c.get(url),
+    };
+    let resp = req.header("X-MP-Launch", &r.secret).send().map_err(|e| (0, e.to_string()))?;
+    let code = resp.status().as_u16();
+    let v: Value = resp.json().unwrap_or(Value::Null);
+    if code >= 400 {
+        let msg = v.get("error").and_then(Value::as_str).unwrap_or("").to_string();
+        return Err((code, msg));
+    }
+    Ok(v)
+}
+
+/// Stop MISTER PLIS: it finishes writing first. Returns Err when a job still runs and `force` is false.
+pub fn stop(mut r: Running, force: bool) -> Result<(), (Running, String)> {
+    if let Err((409, msg)) = api(&r, "POST", "/api/client/quit", Some(serde_json::json!({ "force": force }))) {
+        return Err((r, msg));
+    }
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(10) {
+        if let Ok(Some(_)) = r.child.try_wait() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let _ = r.child.kill();
+    let _ = r.child.wait();
+    Ok(())
+}

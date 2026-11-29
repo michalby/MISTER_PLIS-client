@@ -1,0 +1,20 @@
+# Notes for Claude / coding agents
+
+- **What this is:** the desktop shell (Tauri 2, Rust) that runs MISTER PLIS on a Mac or Windows computer in its
+  client role. **No MISTER PLIS logic lives here**: the sync, the pages and the tools are in
+  [michalby/MISTER_PLIS](https://github.com/michalby/MISTER_PLIS) (`mister_plis/sync/`, docs/CLIENT_PLAN.md). If a
+  change needs MISTER PLIS to do something new, it goes there.
+- **The contract with MISTER PLIS** is `SHELL_API` (`src-tauri/src/server.rs`; docs/CLIENT.md in MISTER_PLIS): the
+  command line it starts (`python -m mister_plis --host 127.0.0.1 --port N`, env `MISTER_PLIS_HOME`,
+  `MISTER_PLIS_ROLE=client`, `MISTER_PLIS_LAUNCH_SECRET`), `/api/version` when ready, `/api/client/status`,
+  `/api/client/sync`, `/api/client/quit`, the `X-MP-Launch` header and the `?launch=` address. Change both sides
+  together, and raise `SHELL_API` when an older MISTER PLIS couldn't follow.
+- **Fully contained, on Windows too:** no Docker, no git, no system Python. Python comes from
+  `scripts/fetch-python.*` (pinned checksums); packages from MISTER PLIS's `requirements.lock` with `--require-hashes`.
+- **Never lose a person's data:** everything they made is in `instance/` (MISTER PLIS's own folder); the shell only
+  adds and switches `versions/`, and never deletes `instance/`.
+- **Systems:** macOS (universal: Apple Silicon and Intel) and Windows x64. Linux builds only for trying it.
+- **Check before a pull request:** `cd src-tauri && cargo check` and `cargo clippy`, and a real start
+  (`npm run dev`) on at least one system. Versions of the app: `tauri.conf.json`, `Cargo.toml`, `package.json` and
+  `CHANGELOG.md` together.
+- **Branches:** work on a branch, pull request into `main`.

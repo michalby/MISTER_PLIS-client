@@ -1,0 +1,17 @@
+{
+  "name": "mister-plis-client",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MISTER PLIS on your own computer, synced with your lab's server",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:mac": "tauri build --target universal-apple-darwin",
+    "build:windows": "tauri build --target x86_64-pc-windows-msvc"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4"
+  }
+}
