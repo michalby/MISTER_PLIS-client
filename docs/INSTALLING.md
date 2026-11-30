@@ -28,8 +28,7 @@ your account (your name and password on the server).*
 2. The app downloads MISTER PLIS and its packages (about 150 MB, a few minutes). This needs the internet once; after
    that MISTER PLIS starts without any network.
 3. MISTER PLIS opens. In the sidebar, **Lab server**: type the server's address (e.g.
-   `https://labserver.tail1234.ts.net` or `192.168.1.20:8000`), your name and password, and a name for this computer
-   (*Anna's MacBook*). **Connect**.
+   `https://labserver.tail1234.ts.net` or `192.168.1.20:8000`), your name and password, and a name for this computer **Connect**.
 
 That's all: your jobs from the server come to your computer, and what you run here goes to the server whenever your
 computer reaches it.

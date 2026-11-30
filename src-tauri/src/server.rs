@@ -36,7 +36,7 @@ fn free_port() -> Result<u16, String> {
     Ok(l.local_addr().map_err(|e| e.to_string())?.port())
 }
 
-/// MISTER PLIS's config.toml for a laptop, written once: the rest comes from the lab's server.
+/// MISTER PLIS's config.toml for a client, written once: the rest comes from the lab's server.
 pub fn ensure_config(paths: &Paths) -> Result<(), String> {
     let inst = paths.instance();
     fs::create_dir_all(inst.join("logs")).map_err(|e| e.to_string())?;

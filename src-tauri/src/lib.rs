@@ -20,6 +20,7 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
 use paths::Paths;
@@ -361,16 +362,31 @@ fn on_menu(app: &AppHandle, id: &str) {
     }
 }
 
-/// Every half minute: the status line under the icon ("2 jobs to send", "can't reach the lab's server").
+/// Every 15 seconds: the status line under the icon ("2 jobs to send", "can't reach the lab's server"), and a
+/// notification when jobs that ran on the lab's server have come back.
 fn watch_status(app: AppHandle) {
+    let mut was_waiting: Option<u64> = None;
     std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_secs(30));
+        std::thread::sleep(Duration::from_secs(15));
         let text = {
             let s = shell(&app);
             let guard = s.running.lock().unwrap();
             guard.as_ref().and_then(|r| server::api(r, "GET", "/api/client/status", None).ok())
         };
         let Some(st) = text else { continue };
+        let waiting_now = st.get("waiting").and_then(|v| v.as_u64()).unwrap_or(0);
+        if let Some(before) = was_waiting {
+            if waiting_now < before {
+                let n = before - waiting_now;
+                let body = if n == 1 {
+                    "A job that ran on the lab's server is back: Jobs & results.".to_string()
+                } else {
+                    format!("{n} jobs that ran on the lab's server are back: Jobs & results.")
+                };
+                let _ = app.notification().builder().title("MISTER PLIS").body(body).show();
+            }
+        }
+        was_waiting = Some(waiting_now);
         let mut line = String::from("MISTER PLIS");
         if !st.get("paired").and_then(|v| v.as_bool()).unwrap_or(false) {
             line.push_str(" — not connected to a lab server");
@@ -401,6 +417,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![shell_info, choose_channel, boot, open_folder])
         .setup(move |app| {
             let resources = app.path().resource_dir().unwrap_or_default();
