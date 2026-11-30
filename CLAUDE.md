@@ -1,5 +1,22 @@
 # Notes for Claude / coding agents
 
+## Git workflow
+
+The same as in MISTER_PLIS. For the maintainer's own work; **everyone else** works in a fork and opens a pull request
+into `beta`.
+
+- **Work goes to `beta`.** A fresh clone starts on `stable`, so switch to `beta` first. When a change is done, run the
+  checks below. Once they pass, commit and push to `beta` automatically, without being asked, unless the maintainer
+  says otherwise. If the session has another branch, get the finished work into `beta`.
+- **If the checks fail or can't be run, don't push:** say why.
+- **`stable` moves only when the maintainer asks,** after `beta` has run without trouble for a while:
+  `git push origin beta:stable` (it refuses if the two have split). Never commit to `stable` directly, never force-push
+  `stable` or `beta`, and never move `stable` on your own initiative.
+- These are this repository's branches. The app's Stable / Beta choice is about the branches of MISTER_PLIS, whose code
+  the app downloads.
+
+## How this repository works
+
 - **What this is:** the desktop shell (Tauri 2, Rust) that runs MISTER PLIS on a Mac or Windows computer in its
   client role. **No MISTER PLIS logic lives here**: the sync, the pages and the tools are in
   [michalby/MISTER_PLIS](https://github.com/michalby/MISTER_PLIS) (`mister_plis/sync/`, docs/CLIENT_PLAN.md). If a
@@ -14,7 +31,6 @@
 - **Never lose a person's data:** everything they made is in `instance/` (MISTER PLIS's own folder); the shell only
   adds and switches `versions/`, and never deletes `instance/`.
 - **Systems:** macOS (universal: Apple Silicon and Intel) and Windows x64. Linux builds only for trying it.
-- **Check before a pull request:** `cd src-tauri && cargo check` and `cargo clippy`, and a real start
+- **Checks before pushing:** `cd src-tauri && cargo check` and `cargo clippy`, and a real start
   (`npm run dev`) on at least one system. Versions of the app: `tauri.conf.json`, `Cargo.toml`, `package.json` and
   `CHANGELOG.md` together.
-- **Branches:** work on a branch, pull request into `main`.
