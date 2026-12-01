@@ -553,6 +553,13 @@ pub fn run() {
                 }
                 boot(handle.clone()); // the page isn't open: start from here
             }
+            // "Start at login" names the program by its path: written again at each start, so it follows the app when it
+            // is moved or renamed (0.3.0: the program inside the app is "MISTER PLIS", no longer "mister-plis-client")
+            let al = handle.autolaunch();
+            if al.is_enabled().unwrap_or(false) {
+                let _ = al.disable();
+                let _ = al.enable();
+            }
             watch_status(handle.clone());
             let h2 = handle.clone();
             std::thread::spawn(move || {

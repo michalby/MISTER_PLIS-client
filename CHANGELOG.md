@@ -13,6 +13,9 @@
   hard links. A taken-over environment that doesn't start is installed as before.
 - What the app does while preparing MISTER PLIS (and why an update didn't install) is kept in
   `logs/client-app-shell.log`; it was shown only in the window before.
+- **Called "MISTER PLIS" everywhere,** not by the repository's name: the program inside the app (Activity Monitor,
+  Windows' task bar and Task Manager) was `mister-plis-client`. *Start at login* follows the new name by itself.
+- **The lab's server is found by itself** on the lab's network (MISTER PLIS 0.28.0, Lab server page).
 - **A smaller app: about 70 MB instead of 210 MB on a Mac.** The Python inside it leaves out what MISTER PLIS never
   uses (three copies of the interpreter where one does, libpython, Tk/IDLE, 2to3, its own pip).
 - MISTER PLIS stops when the app is gone (crashed, killed, or `tauri dev` stopped), instead of running on unseen beside
