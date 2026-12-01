@@ -1,5 +1,10 @@
 # What changed in the MISTER PLIS app
 
+## 0.3.1 — 2026-12-01
+
+- **"Restart now" no longer starts MISTER PLIS twice.** The page shown while it restarts started a second copy on the
+  same folder; the two then got in each other's way at sync ("HTTP 500").
+
 ## 0.3.0 — 2026-12-01
 
 - **The app runs the same version of MISTER PLIS as the lab's server.** Once paired, it installs the commit the server

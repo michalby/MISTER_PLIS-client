@@ -223,6 +223,9 @@ fn start_current(app: &AppHandle, st: &mut ShellState, just_switched: bool) -> R
 
 fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), String> {
     let s = shell(app);
+    if s.running.lock().unwrap().is_some() {
+        return Ok(()); // one MISTER PLIS per folder: never a second beside the one running
+    }
     let mut r = server::start(&s.paths, commit)?;
     if let Err(e) = server::wait_ready(&mut r, &s.paths, timeout) {
         let _ = r.child.kill();
@@ -306,6 +309,9 @@ fn check_updates(app: &AppHandle, quiet: bool) {
     if !ok || !stop_app(app, "Restart") {
         return; // it is installed: the next start of the app runs it
     }
+    // busy until it runs again: the setup page shown meanwhile asks to start MISTER PLIS too (boot), and must not start
+    // a second one on the same folder
+    *s.busy.lock().unwrap() = true;
     show_main(app);
     if let Some(w) = app.get_webview_window("main") {
         // back to the setup page while MISTER PLIS restarts (the app's own pages: tauri://localhost, on Windows
@@ -317,6 +323,7 @@ fn check_updates(app: &AppHandle, quiet: bool) {
     let app2 = app.clone();
     std::thread::spawn(move || {
         let r = install_and_switch(&app2, &mut st, &target).and_then(|switched| start_current(&app2, &mut st, switched));
+        *shell(&app2).busy.lock().unwrap() = false;
         if let Err(e) = r {
             fail(&app2, &e);
         }
