@@ -90,9 +90,17 @@ pub fn install(paths: &Paths, commit: &str, progress: &dyn Fn(&str)) -> Result<(
 
     progress("Preparing its Python environment…");
     let log = paths.logs().join("client-install.log");
+    let lock = dir.join("code").join("requirements.lock");
+    if let Some(from) = same_packages(paths, commit, &lock) {
+        progress("Its packages are the same as before: taking them over…");
+        if share_venv(&from, &dir.join("venv")).is_ok() && venv_works(&paths.venv_python(commit)) {
+            fs::write(dir.join(INSTALLED), commit).map_err(|e| e.to_string())?;
+            return Ok(());
+        }
+        let _ = fs::remove_dir_all(dir.join("venv")); // didn't work: install them as usual
+    }
     run_logged(command(&paths.runtime_python()).args(["-m", "venv"]).arg(dir.join("venv")), &log)?;
     progress("Installing its packages (a few minutes the first time)…");
-    let lock = dir.join("code").join("requirements.lock");
     run_logged(
         command(&paths.venv_python(commit))
             .args(["-m", "pip", "install", "--disable-pip-version-check", "--no-warn-script-location", "--require-hashes", "-r"])
@@ -101,6 +109,72 @@ pub fn install(paths: &Paths, commit: &str, progress: &dyn Fn(&str)) -> Result<(
     )?;
     fs::write(dir.join(INSTALLED), commit).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// An installed version whose packages are exactly the new one's: the same requirements.lock, in an environment made
+/// from the Python this app now has. Its environment can be taken over instead of installed again.
+fn same_packages(paths: &Paths, commit: &str, lock: &Path) -> Option<std::path::PathBuf> {
+    let want = fs::read(lock).ok()?;
+    let python = runtime_version(paths)?;
+    for e in fs::read_dir(paths.versions()).ok()?.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if name == commit || !is_commit(&name) || !is_installed(paths, &name) {
+            continue;
+        }
+        let v = paths.version(&name);
+        let same_lock = fs::read(v.join("code").join("requirements.lock")).ok().as_deref() == Some(&want[..]);
+        let cfg = fs::read_to_string(v.join("venv").join("pyvenv.cfg")).unwrap_or_default();
+        let same_python = cfg.lines().any(|l| l.split_once('=').is_some_and(|(k, val)| k.trim() == "version" && val.trim() == python));
+        if same_lock && same_python {
+            return Some(v.join("venv"));
+        }
+    }
+    None
+}
+
+/// The version of the app's Python (as a virtual environment records it: 3.12.13).
+fn runtime_version(paths: &Paths) -> Option<String> {
+    let out = command(&paths.runtime_python())
+        .args(["-c", "import platform; print(platform.python_version())"])
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    let v = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (out.status.success() && !v.is_empty()).then_some(v)
+}
+
+/// Copy an environment without taking the room twice: on a Mac each file is a clone (APFS copy-on-write, which
+/// std::fs::copy makes there); elsewhere a hard link, or a copy where links can't be made. Links (bin/python → the
+/// app's Python) stay links. Nothing writes into a package's files once installed, so sharing them is safe.
+fn share_venv(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let (src, dest) = (entry.path(), to.join(entry.file_name()));
+        if kind.is_symlink() {
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(fs::read_link(&src)?, &dest)?;
+            #[cfg(not(unix))]
+            fs::copy(&src, &dest).map(|_| ())?;
+        } else if kind.is_dir() {
+            share_venv(&src, &dest)?;
+        } else if cfg!(target_os = "macos") || fs::hard_link(&src, &dest).is_err() {
+            fs::copy(&src, &dest)?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether an environment starts and has MISTER PLIS's main packages.
+fn venv_works(python: &Path) -> bool {
+    command(python)
+        .args(["-c", "import fastapi, uvicorn, numpy"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
 }
 
 /// Keep only the versions in `keep` (the current one and the one before).

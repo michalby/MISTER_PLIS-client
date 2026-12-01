@@ -39,7 +39,7 @@ Everything is in one folder: `~/Library/Application Support/MISTER PLIS Client/`
 | Folder | What |
 |---|---|
 | `runtime/python/` | Python, copied from the app |
-| `versions/<commit>/` | an installed version of MISTER PLIS: `code/` and `venv/`. The current one and the one before are kept. |
+| `versions/<commit>/` | an installed version of MISTER PLIS: `code/` and `venv/`. The current one and the one before are kept; when their packages are the same, they share them (clones on a Mac, hard links on Windows), so the second takes almost no room. |
 | `instance/` | MISTER PLIS's own folder: `config.toml` (`role = "client"`), `data/`, `secrets/`, `logs/` |
 | `shell.json` | the channel, the current and the previous version |
 

@@ -49,10 +49,22 @@ fn shell(app: &AppHandle) -> tauri::State<'_, Shell> {
 
 /// A line on the setup page while MISTER PLIS is being prepared.
 fn progress(app: &AppHandle, text: &str) {
+    note(app, text);
     let _ = app.emit("progress", json!({ "text": text }));
 }
 
+/// Keep what the app did in logs/client-app-shell.log too: the window's lines are gone once MISTER PLIS shows.
+fn note(app: &AppHandle, text: &str) {
+    use std::io::Write;
+    let log = shell(app).paths.logs().join("client-app-shell.log");
+    let when = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(log) {
+        let _ = writeln!(f, "{when} {}", text.replace('\n', " "));
+    }
+}
+
 fn fail(app: &AppHandle, text: &str) {
+    note(app, text);
     let _ = app.emit("failed", json!({ "text": text }));
 }
 
