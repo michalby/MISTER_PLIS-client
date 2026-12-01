@@ -34,7 +34,10 @@ struct Shell {
     paths: Paths,
     resources: PathBuf,
     running: Mutex<Option<Running>>,
+    /// installing or starting a version (one at a time)
     busy: Mutex<bool>,
+    /// the version already offered without being asked (once each, not at every status check)
+    offered: Mutex<Option<String>>,
     /// The window's own setup page, as it opened: tauri://localhost on a built Mac app, Tauri's dev server under
     /// `tauri dev` (where tauri://localhost holds no pages)
     own_page: Option<tauri::Url>,
@@ -124,7 +127,7 @@ fn start_flow(app: &AppHandle) -> Result<(), String> {
             return Ok(());
         };
         progress(app, "Looking for the newest version…");
-        let switched = match code::latest_commit(&channel) {
+        let switched = match wanted(&st, &channel) {
             Ok(latest) => install_and_switch(app, &mut st, &latest)?,
             Err(e) if st.current.is_some() => {
                 progress(app, &format!("{e} Starting the version this computer has."));
@@ -136,6 +139,15 @@ fn start_flow(app: &AppHandle) -> Result<(), String> {
     })();
     *s.busy.lock().unwrap() = false;
     result
+}
+
+/// The version to run: the one the lab's server runs, once MISTER PLIS has heard it at a sync (a client is then never
+/// older or newer than its server); before that, the newest of the channel.
+fn wanted(st: &ShellState, channel: &str) -> Result<String, String> {
+    match st.follows_server() {
+        Some(commit) => Ok(commit),
+        None => code::latest_commit(channel),
+    }
 }
 
 /// Install `latest` if it isn't the current version; returns whether the current version changed.
@@ -154,6 +166,18 @@ fn install_and_switch(app: &AppHandle, st: &mut ShellState, latest: &str) -> Res
             }
             st.save(&s.paths)?;
             Ok(true)
+        }
+        Err(e) if st.follows_server().as_deref() == Some(latest) => {
+            // the server runs code GitHub doesn't have (not pushed yet): follow the channel until the server changes
+            st.unavailable = Some(latest.to_string());
+            st.save(&s.paths)?;
+            let channel = st.channel.clone().unwrap_or_else(|| "stable".into());
+            progress(app, &format!("The lab's server's version couldn't be downloaded ({e}); taking the newest {channel} version."));
+            match code::latest_commit(&channel) {
+                Ok(next) => install_and_switch(app, st, &next),
+                Err(_) if st.current.is_some() => Ok(false),
+                Err(e2) => Err(e2),
+            }
         }
         Err(e) if st.current.is_some() => {
             progress(app, &format!("The new version couldn't be installed ({e}); starting the one this computer has."));
@@ -228,49 +252,100 @@ fn stop_app(app: &AppHandle, why: &str) -> bool {
 
 // ---- updates and channels (the menu) -------------------------------------------------------------------------------
 
-fn check_updates(app: &AppHandle, quiet_if_none: bool) {
+/// Bring the version this computer should run (`wanted`): it is downloaded and installed beside the running one while
+/// MISTER PLIS keeps working, then the person is asked to restart with it. `quiet`: started by the app itself (the
+/// daily check, or the lab's server running a new version), so nothing is said unless there is something new, and
+/// each version is offered once.
+fn check_updates(app: &AppHandle, quiet: bool) {
     let s = shell(app);
-    let mut st = ShellState::load(&s.paths);
-    let Some(channel) = st.channel.clone() else { return };
-    let latest = match code::latest_commit(&channel) {
-        Ok(l) => l,
-        Err(e) => {
-            if !quiet_if_none {
-                app.dialog().message(e).title("MISTER PLIS").blocking_show();
-            }
-            return;
+    let say = |text: String| {
+        if !quiet {
+            app.dialog().message(text).title("MISTER PLIS").blocking_show();
         }
     };
-    if st.current.as_deref() == Some(latest.as_str()) {
-        if !quiet_if_none {
-            app.dialog().message(format!("You have the newest {channel} version.")).title("MISTER PLIS").blocking_show();
+    {
+        let mut busy = s.busy.lock().unwrap();
+        if *busy {
+            drop(busy);
+            say("MISTER PLIS is being installed or started; try again in a moment.".into());
+            return;
         }
-        return;
+        *busy = true;
     }
+    let found = prepare_update(app, quiet);
+    *s.busy.lock().unwrap() = false;
+    let (mut st, target) = match found {
+        Ok(Some(found)) => found,
+        Ok(None) => return,
+        Err(e) => return say(e),
+    };
+    let from_server = st.follows_server().as_deref() == Some(target.as_str());
+    let question = if from_server {
+        format!("The lab's server now runs a new version of MISTER PLIS ({}). It is ready on this computer too: restart MISTER PLIS with it now?", &target[..7])
+    } else {
+        format!("A new {} version of MISTER PLIS is ready ({}). Restart MISTER PLIS with it now?", st.channel.clone().unwrap_or_default(), &target[..7])
+    };
     let ok = app
         .dialog()
-        .message(format!("A new {channel} version of MISTER PLIS is ready ({}). Install it now? MISTER PLIS restarts.", &latest[..7]))
+        .message(question)
         .title("MISTER PLIS")
-        .buttons(MessageDialogButtons::OkCancelCustom("Install".into(), "Later".into()))
+        .buttons(MessageDialogButtons::OkCancelCustom("Restart now".into(), "Later".into()))
         .blocking_show();
-    if !ok || !stop_app(app, "Update") {
-        return;
+    if !ok || !stop_app(app, "Restart") {
+        return; // it is installed: the next start of the app runs it
     }
     show_main(app);
     if let Some(w) = app.get_webview_window("main") {
-        // back to the setup page while the new version is installed (the app's own pages: tauri://localhost, on
-        // Windows http://tauri.localhost; Tauri's dev server under `tauri dev`)
+        // back to the setup page while MISTER PLIS restarts (the app's own pages: tauri://localhost, on Windows
+        // http://tauri.localhost; Tauri's dev server under `tauri dev`)
         let own = if cfg!(windows) { "http://tauri.localhost/index.html" } else { "tauri://localhost/index.html" };
         let page = shell(app).own_page.clone().unwrap_or_else(|| own.parse().unwrap());
         let _ = w.navigate(page);
     }
     let app2 = app.clone();
     std::thread::spawn(move || {
-        let r = install_and_switch(&app2, &mut st, &latest).and_then(|switched| start_current(&app2, &mut st, switched));
+        let r = install_and_switch(&app2, &mut st, &target).and_then(|switched| start_current(&app2, &mut st, switched));
         if let Err(e) = r {
             fail(&app2, &e);
         }
     });
+}
+
+/// Find the version to run and install it in the background. Ok(None): nothing new (or offered already, when quiet).
+fn prepare_update(app: &AppHandle, quiet: bool) -> Result<Option<(ShellState, String)>, String> {
+    let s = shell(app);
+    let mut st = ShellState::load(&s.paths);
+    let Some(channel) = st.channel.clone() else { return Ok(None) };
+    loop {
+        let target = wanted(&st, &channel)?;
+        let from_server = st.follows_server().as_deref() == Some(target.as_str());
+        if st.current.as_deref() == Some(target.as_str()) {
+            if !quiet {
+                let text = if from_server {
+                    "This computer runs the same version as the lab's server.".to_string()
+                } else {
+                    format!("You have the newest {channel} version.")
+                };
+                app.dialog().message(text).title("MISTER PLIS").blocking_show();
+            }
+            return Ok(None);
+        }
+        if quiet && s.offered.lock().unwrap().as_deref() == Some(target.as_str()) {
+            return Ok(None);
+        }
+        match code::install(&s.paths, &target, &|_| {}) {
+            Ok(()) => {
+                *s.offered.lock().unwrap() = Some(target.clone());
+                return Ok(Some((st, target)));
+            }
+            Err(_) if from_server => {
+                // not on GitHub (the server runs code not pushed yet): the channel, until the server changes
+                st.unavailable = Some(target);
+                st.save(&s.paths)?;
+            }
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 fn set_channel(app: &AppHandle, channel: &str) {
@@ -366,6 +441,29 @@ fn on_menu(app: &AppHandle, id: &str) {
     }
 }
 
+/// Remember which commit the lab's server runs (MISTER PLIS hears it at each sync), and bring it when it is new.
+fn follow_server(app: &AppHandle, status: &serde_json::Value) {
+    let s = shell(app);
+    let paired = status.get("paired").and_then(|v| v.as_bool()).unwrap_or(false);
+    let commit = status
+        .get("server_commit")
+        .and_then(|v| v.as_str())
+        .map(|c| c.trim().to_lowercase())
+        .filter(|c| paired && code::is_commit(c));
+    let mut st = ShellState::load(&s.paths);
+    if st.server_commit != commit {
+        st.server_commit = commit;
+        let _ = st.save(&s.paths);
+    }
+    if let Some(c) = st.follows_server() {
+        let new = st.current.as_deref() != Some(c.as_str()) && s.offered.lock().unwrap().as_deref() != Some(c.as_str());
+        if new && !*s.busy.lock().unwrap() {
+            let app2 = app.clone();
+            std::thread::spawn(move || check_updates(&app2, true));
+        }
+    }
+}
+
 /// Every 15 seconds: the status line under the icon ("2 jobs to send", "can't reach the lab's server"), and a
 /// notification when jobs that ran on the lab's server have come back.
 fn watch_status(app: AppHandle) {
@@ -378,6 +476,7 @@ fn watch_status(app: AppHandle) {
             guard.as_ref().and_then(|r| server::api(r, "GET", "/api/client/status", None).ok())
         };
         let Some(st) = text else { continue };
+        follow_server(&app, &st);
         let waiting_now = st.get("waiting").and_then(|v| v.as_u64()).unwrap_or(0);
         if let Some(before) = was_waiting {
             if waiting_now < before {
@@ -426,7 +525,7 @@ pub fn run() {
         .setup(move |app| {
             let resources = app.path().resource_dir().unwrap_or_default();
             let own_page = app.get_webview_window("main").and_then(|w| w.url().ok());
-            app.manage(Shell { paths: paths.clone(), resources, running: Mutex::new(None), busy: Mutex::new(false), own_page });
+            app.manage(Shell { paths: paths.clone(), resources, running: Mutex::new(None), busy: Mutex::new(false), offered: Mutex::new(None), own_page });
             let handle = app.handle().clone();
             let menu = build_menu(&handle)?;
             TrayIconBuilder::with_id("main")

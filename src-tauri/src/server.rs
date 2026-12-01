@@ -68,6 +68,7 @@ pub fn start(paths: &Paths, commit: &str) -> Result<Running, String> {
         .env("MISTER_PLIS_LAUNCH_SECRET", &secret)
         .env("MISTER_PLIS_SHELL_API", SHELL_API.to_string())
         .env("MISTER_PLIS_COMMIT", commit) // no git here: the app says which commit it runs
+        .env("MISTER_PLIS_SHELL_PID", std::process::id().to_string()) // it stops if this app is gone (crashed, killed)
         .env("PYTHONUNBUFFERED", "1")
         .env("PYTHONUTF8", "1")
         .stdin(Stdio::null())

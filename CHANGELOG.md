@@ -1,5 +1,15 @@
 # What changed in the MISTER PLIS app
 
+## 0.3.0 — 2026-12-01
+
+- **The app runs the same version of MISTER PLIS as the lab's server.** Once paired, it installs the commit the server
+  runs (MISTER PLIS 0.27.0 tells it at each sync), so updating the server updates every client. The new version is
+  downloaded while MISTER PLIS keeps working, then the app asks once before restarting it. Before pairing, or when
+  the server runs code GitHub doesn't have, the app follows its channel (stable or beta) as before.
+- *Check for updates* installs in the background too, instead of stopping MISTER PLIS first.
+- MISTER PLIS stops when the app is gone (crashed, killed, or `tauri dev` stopped), instead of running on unseen beside
+  the next one (with MISTER PLIS 0.27.0).
+
 ## 0.2.0 — 2026-11-30
 
 - A notification when jobs that ran on the lab's server have come back; the icon's status every 15 seconds.

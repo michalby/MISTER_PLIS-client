@@ -43,9 +43,14 @@ Everything is in one folder: `~/Library/Application Support/MISTER PLIS Client/`
 | `instance/` | MISTER PLIS's own folder: `config.toml` (`role = "client"`), `data/`, `secrets/`, `logs/` |
 | `shell.json` | the channel, the current and the previous version |
 
-- **Updates:** at each start, and once a day while it runs, the app asks GitHub which commit the channel's branch is
-  at. A new one is downloaded and installed beside the old one; MISTER PLIS is switched over only when it isn't
-  running a job (at the next start, or after you say yes). A version that doesn't start gives way to the one before.
+- **Updates follow the lab's server:** once the computer is paired, the app runs **the same commit as the lab's
+  server** (MISTER PLIS reports it at each sync, every two minutes). When the server is updated, the new version is
+  downloaded and installed beside the old one while MISTER PLIS keeps working, and the app asks whether to restart
+  with it (or it runs at the next start). Before pairing, or when the server runs code GitHub doesn't have, the app
+  follows its channel's branch instead (at each start and once a day). A version that doesn't start gives way to the
+  one before.
+- **Settings:** the lab's settings (tools, folders, people, updates) live on the lab's server and reach the computer at
+  each sync; Settings in the window holds only the computer's own (You, Exports & printing).
 - **Closing the window** keeps MISTER PLIS running in the menu bar (Mac) or the tray (Windows), so the sync goes on.
   **Quit** is in the icon's menu, with *Sync now*, *Check for updates*, the channel, *Start at login* and the logs.
 - **Only this app's window can use it:** MISTER PLIS listens on 127.0.0.1 only and asks for the secret the app

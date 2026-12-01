@@ -17,11 +17,25 @@ pub struct ShellState {
     pub latest: Option<String>,
     #[serde(default)]
     pub checked_at: u64,
+    /// the commit the lab's server runs, as MISTER PLIS last heard at a sync (/api/client/status): while it is known,
+    /// the app installs that commit instead of the channel's newest, so the client runs the same code as its server
+    #[serde(default)]
+    pub server_commit: Option<String>,
+    /// a server commit that couldn't be downloaded (not on GitHub): the channel is followed instead until it changes
+    #[serde(default)]
+    pub unavailable: Option<String>,
 }
 
 pub const CHANNELS: [&str; 2] = ["stable", "beta"];
 
 impl ShellState {
+    /// The lab's server's commit, when the app should follow it (known, downloadable, no developer's branch).
+    pub fn follows_server(&self) -> Option<String> {
+        self.server_commit
+            .clone()
+            .filter(|c| crate::code::is_commit(c) && self.unavailable.as_deref() != Some(c) && !crate::code::branch_chosen())
+    }
+
     pub fn load(paths: &Paths) -> Self {
         std::fs::read_to_string(paths.shell_json())
             .ok()

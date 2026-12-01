@@ -26,7 +26,7 @@ fn http() -> Result<reqwest::blocking::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-fn is_commit(s: &str) -> bool {
+pub fn is_commit(s: &str) -> bool {
     s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
@@ -34,6 +34,11 @@ fn is_commit(s: &str) -> bool {
 /// MISTER_PLIS_BRANCH.
 pub fn branch(channel: &str) -> String {
     std::env::var("MISTER_PLIS_BRANCH").ok().filter(|b| !b.trim().is_empty()).unwrap_or_else(|| channel.to_string())
+}
+
+/// Whether a developer chose the branch (MISTER_PLIS_BRANCH): then the app follows it, not the lab's server.
+pub fn branch_chosen() -> bool {
+    std::env::var("MISTER_PLIS_BRANCH").ok().is_some_and(|b| !b.trim().is_empty())
 }
 
 /// The commit the channel's branch is at now.
