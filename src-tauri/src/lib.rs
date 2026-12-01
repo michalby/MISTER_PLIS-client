@@ -35,6 +35,9 @@ struct Shell {
     resources: PathBuf,
     running: Mutex<Option<Running>>,
     busy: Mutex<bool>,
+    /// The window's own setup page, as it opened: tauri://localhost on a built Mac app, Tauri's dev server under
+    /// `tauri dev` (where tauri://localhost holds no pages)
+    own_page: Option<tauri::Url>,
 }
 
 fn shell(app: &AppHandle) -> tauri::State<'_, Shell> {
@@ -256,9 +259,10 @@ fn check_updates(app: &AppHandle, quiet_if_none: bool) {
     show_main(app);
     if let Some(w) = app.get_webview_window("main") {
         // back to the setup page while the new version is installed (the app's own pages: tauri://localhost, on
-        // Windows http://tauri.localhost)
+        // Windows http://tauri.localhost; Tauri's dev server under `tauri dev`)
         let own = if cfg!(windows) { "http://tauri.localhost/index.html" } else { "tauri://localhost/index.html" };
-        let _ = w.navigate(own.parse().unwrap());
+        let page = shell(app).own_page.clone().unwrap_or_else(|| own.parse().unwrap());
+        let _ = w.navigate(page);
     }
     let app2 = app.clone();
     std::thread::spawn(move || {
@@ -421,7 +425,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![shell_info, choose_channel, boot, open_folder])
         .setup(move |app| {
             let resources = app.path().resource_dir().unwrap_or_default();
-            app.manage(Shell { paths: paths.clone(), resources, running: Mutex::new(None), busy: Mutex::new(false) });
+            let own_page = app.get_webview_window("main").and_then(|w| w.url().ok());
+            app.manage(Shell { paths: paths.clone(), resources, running: Mutex::new(None), busy: Mutex::new(false), own_page });
             let handle = app.handle().clone();
             let menu = build_menu(&handle)?;
             TrayIconBuilder::with_id("main")
