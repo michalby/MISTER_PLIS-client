@@ -79,6 +79,25 @@ pub fn start(paths: &Paths, commit: &str) -> Result<Running, String> {
     Ok(Running { child, port, secret })
 }
 
+/// Stop MISTER PLIS at once, without letting it finish. On Windows the venv's `python.exe` is a launcher that runs the
+/// real Python as a child of its own: killing the launcher alone leaves MISTER PLIS running unseen, on the same
+/// folder, beside the next one the app starts. So there the whole tree goes (taskkill /T, part of Windows).
+pub fn kill(r: &mut Running) {
+    #[cfg(windows)]
+    {
+        let system = std::env::var_os("SystemRoot").map(std::path::PathBuf::from).unwrap_or_else(|| "C:\\Windows".into());
+        let _ = command(&system.join("System32").join("taskkill.exe"))
+            .args(["/T", "/F", "/PID"])
+            .arg(r.child.id().to_string())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    let _ = r.child.kill();
+    let _ = r.child.wait();
+}
+
 fn client() -> reqwest::blocking::Client {
     reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(30))
@@ -141,7 +160,6 @@ pub fn stop(mut r: Running, force: bool) -> Result<(), (Running, String)> {
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-    let _ = r.child.kill();
-    let _ = r.child.wait();
+    kill(&mut r);
     Ok(())
 }

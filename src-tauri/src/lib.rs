@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use serde_json::json;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
@@ -229,8 +229,7 @@ fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), String
     let began = std::time::Instant::now();
     let mut r = server::start(&s.paths, commit)?;
     if let Err(e) = server::wait_ready(&mut r, &s.paths, timeout) {
-        let _ = r.child.kill();
-        let _ = r.child.wait();
+        server::kill(&mut r);
         return Err(e);
     }
     note(app, &format!("MISTER PLIS {} ready after {:.1} s", &commit[..7.min(commit.len())], began.elapsed().as_secs_f32()));
@@ -557,7 +556,17 @@ pub fn run() {
                 .icon(app.default_window_icon().cloned().expect("an icon"))
                 .tooltip("MISTER PLIS")
                 .menu(&menu)
-                .show_menu_on_left_click(true)
+                // a Mac's menu bar icon opens its menu on a click; on Windows a click on the tray icon opens the
+                // window (a hidden window has no task bar button, and there is no Dock icon to click) and a right
+                // click the menu, as Windows programs do
+                .show_menu_on_left_click(!cfg!(windows))
+                .on_tray_icon_event(|tray, event| {
+                    if cfg!(windows) {
+                        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                            show_main(tray.app_handle());
+                        }
+                    }
+                })
                 .on_menu_event(|app, event| on_menu(app, event.id.as_ref()))
                 .build(app)?;
             if hidden {

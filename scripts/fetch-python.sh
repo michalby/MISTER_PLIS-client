@@ -36,13 +36,21 @@ sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -
 # Python) is unused. No Tk/IDLE windows, no 2to3, no pip of its own (venv brings pip from ensurepip).
 trim() {
   local py="$1" target="$2"
-  case "$target" in *windows*) return ;; esac
+  case "$target" in *windows*) trim_windows "$py"; return ;; esac
   ( cd "$py/bin" && find . -mindepth 1 -maxdepth 1 ! -name python3.12 -exec rm -rf {} + )
   rm -rf "$py"/lib/tcl9* "$py"/lib/tk9* "$py"/lib/libtcl* "$py"/lib/itcl* "$py"/lib/thread*
   case "$target" in *apple-darwin) rm -f "$py"/lib/libpython3.12.dylib ;; esac
   local std="$py/lib/python3.12"
   rm -rf "$std"/idlelib "$std"/tkinter "$std"/turtledemo "$std"/lib2to3 "$std"/turtle.py "$std"/lib-dynload/_tkinter.* \
          "$std"/site-packages/pip "$std"/site-packages/pip-*.dist-info
+}
+
+# The same on Windows (and in fetch-python.ps1): no links to undo there, but no Tk/IDLE, 2to3 or pip of its own either.
+trim_windows() {
+  local py="$1"
+  rm -rf "$py"/tcl "$py"/DLLs/_tkinter.pyd "$py"/DLLs/tcl86t.dll "$py"/DLLs/tk86t.dll
+  rm -rf "$py"/Lib/idlelib "$py"/Lib/tkinter "$py"/Lib/turtledemo "$py"/Lib/lib2to3 "$py"/Lib/turtle.py \
+         "$py"/Lib/site-packages/pip "$py"/Lib/site-packages/pip-*.dist-info
 }
 
 CACHE=build/python

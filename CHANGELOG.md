@@ -1,5 +1,20 @@
 # What changed in the MISTER PLIS app
 
+## 0.3.3 — 2026-12-01
+
+Windows does what the Mac app does:
+
+- **No MISTER PLIS left running unseen on Windows.** There a version's `python.exe` is a launcher that runs the real
+  Python as a child of its own; when MISTER PLIS had to be stopped at once (it didn't answer in time when it started,
+  or didn't stop within 10 seconds) only the launcher was stopped, and the real one went on, on the same folder, beside
+  the next one the app started. The app now stops the whole tree, as it already did on a Mac.
+- **A click on the tray icon opens the window on Windows;** a right click opens the menu. (A Mac's menu bar icon still
+  opens its menu on a click; the Dock icon opens the window.)
+- **A smaller Windows app:** its Python leaves out what MISTER PLIS never uses, as on a Mac (Tk/IDLE, 2to3, its own
+  pip): 41 MB instead of 70 MB.
+- The setup page leaves room for the window buttons only on a Mac, where the window has no title bar.
+- An old version that can't be deleted completely (Windows keeps a file in use) is never taken for an installed one.
+
 ## 0.3.2 — 2026-12-01
 
 - The app's log (`instance/logs/client-app-shell.log`) says how long MISTER PLIS took to start and to stop.

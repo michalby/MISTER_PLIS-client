@@ -183,6 +183,9 @@ pub fn prune(paths: &Paths, keep: &[&str]) {
         for e in entries.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
             if !keep.contains(&name.as_str()) {
+                // the mark first: on Windows a package file the running version shares (a hard link, share_venv) can't
+                // be deleted while it is loaded, and a folder left half-deleted must not count as installed
+                let _ = fs::remove_file(e.path().join(INSTALLED));
                 let _ = fs::remove_dir_all(e.path());
             }
         }

@@ -41,6 +41,9 @@ powershell -ExecutionPolicy Bypass -File scripts\fetch-python.ps1
 npm run build:windows
 ```
 
+`fetch-python.ps1` leaves out the same parts of Python as on a Mac (and the same note about `src-tauri\target\*\python`
+applies).
+
 The installer is `src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\MISTER PLIS_<version>_x64-setup.exe`
 (an install for the current user, no administrator needed). Unsigned: SmartScreen's *More info → Run anyway*.
 

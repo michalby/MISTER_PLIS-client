@@ -4,6 +4,8 @@
   const { invoke } = window.__TAURI__.core;
   const { listen } = window.__TAURI__.event;
   const $ = (s) => document.querySelector(s);
+  // only the Mac window has no title bar (tauri.conf.json: titleBarStyle Overlay); Windows keeps its own
+  if (/Mac/.test(navigator.platform)) document.documentElement.classList.add("mac");
 
   function show(id) {
     for (const s of ["channel", "work", "error"]) $("#" + s).hidden = s !== id;
