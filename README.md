@@ -1,6 +1,6 @@
 # MISTER PLIS — the app for your own computer
 
-[MISTER PLIS](https://github.com/michalby/MISTER_PLIS) runs on one computer in the lab, and everyone uses it from a
+[MISTER PLIS](https://github.com/michalby/mister-plis) runs on one computer in the lab, and everyone uses it from a
 browser. This app puts MISTER PLIS **on your own Mac or Windows computer** as well:
 
 - the tools run **on your computer, with or without a network** (in the lab, at home, on a train);
@@ -13,7 +13,7 @@ browser. This app puts MISTER PLIS **on your own Mac or Windows computer** as we
 
 The app is only the shell: it holds Python, downloads MISTER PLIS's code from GitHub (**stable** or **beta**, chosen
 the first time), runs it on your computer and shows it in its window. The sync itself is MISTER PLIS's own
-(`docs/CLIENT_PLAN.md` in MISTER_PLIS).
+(`docs/CLIENT_PLAN.md` in mister-plis).
 
 ![MISTER PLIS in its own window: the lab's tools, synced from the server, and a job that ran on the server](docs/images/window.png)
 

@@ -6,7 +6,7 @@ use crate::paths::Paths;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ShellState {
-    /// "stable" or "beta" (the branches of MISTER_PLIS); None until chosen at the first start
+    /// "stable" or "beta" (the branches of mister-plis); None until chosen at the first start
     pub channel: Option<String>,
     /// the commit of MISTER PLIS that runs (a folder in versions/)
     pub current: Option<String>,

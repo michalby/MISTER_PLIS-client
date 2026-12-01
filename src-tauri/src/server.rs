@@ -1,6 +1,6 @@
 //! MISTER PLIS itself, on this computer (`role = "client"`): started on 127.0.0.1 at a free port with a one-off launch
 //! secret, so that only this app's window (and the app itself, by a header) can use it. The contract with MISTER PLIS
-//! is SHELL_API (docs/CLIENT.md in MISTER_PLIS).
+//! is SHELL_API (docs/CLIENT.md in mister-plis).
 
 use std::fs;
 use std::net::TcpListener;

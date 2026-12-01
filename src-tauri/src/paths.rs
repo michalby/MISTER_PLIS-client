@@ -1,4 +1,4 @@
-//! Where the client keeps everything (docs/CLIENT_PLAN.md §3.3 in MISTER_PLIS):
+//! Where the client keeps everything (docs/CLIENT_PLAN.md §3.3 in mister-plis):
 //!
 //! ```text
 //! macOS:   ~/Library/Application Support/MISTER PLIS Client/

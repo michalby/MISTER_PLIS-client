@@ -2,7 +2,7 @@
 
 ## Git workflow
 
-The same as in MISTER_PLIS. For the maintainer's own work; **everyone else** works in a fork and opens a pull request
+The same as in mister-plis. For the maintainer's own work; **everyone else** works in a fork and opens a pull request
 into `beta`.
 
 - **Work goes to `beta`.** A fresh clone starts on `stable`, so switch to `beta` first. When a change is done, run the
@@ -12,16 +12,16 @@ into `beta`.
 - **`stable` moves only when the maintainer asks,** after `beta` has run without trouble for a while:
   `git push origin beta:stable` (it refuses if the two have split). Never commit to `stable` directly, never force-push
   `stable` or `beta`, and never move `stable` on your own initiative.
-- These are this repository's branches. The app's Stable / Beta choice is about the branches of MISTER_PLIS, whose code
+- These are this repository's branches. The app's Stable / Beta choice is about the branches of mister-plis, whose code
   the app downloads.
 
 ## How this repository works
 
 - **What this is:** the desktop shell (Tauri 2, Rust) that runs MISTER PLIS on a Mac or Windows computer in its
   client role. **No MISTER PLIS logic lives here**: the sync, the pages and the tools are in
-  [michalby/MISTER_PLIS](https://github.com/michalby/MISTER_PLIS) (`mister_plis/sync/`, docs/CLIENT_PLAN.md). If a
+  [michalby/mister-plis](https://github.com/michalby/mister-plis) (`mister_plis/sync/`, docs/CLIENT_PLAN.md). If a
   change needs MISTER PLIS to do something new, it goes there.
-- **The contract with MISTER PLIS** is `SHELL_API` (`src-tauri/src/server.rs`; docs/CLIENT.md in MISTER_PLIS): the
+- **The contract with MISTER PLIS** is `SHELL_API` (`src-tauri/src/server.rs`; docs/CLIENT.md in mister-plis): the
   command line it starts (`python -m mister_plis --host 127.0.0.1 --port N`, env `MISTER_PLIS_HOME`,
   `MISTER_PLIS_ROLE=client`, `MISTER_PLIS_LAUNCH_SECRET`), `/api/version` when ready, `/api/client/status`,
   `/api/client/sync`, `/api/client/quit`, the `X-MP-Launch` header and the `?launch=` address. Change both sides

@@ -12,7 +12,7 @@ use crate::proc::command;
 
 /// The repository the code comes from; a fork can be named with MISTER_PLIS_REPO=owner/name.
 pub fn repo() -> String {
-    std::env::var("MISTER_PLIS_REPO").ok().filter(|r| r.contains('/')).unwrap_or_else(|| "michalby/MISTER_PLIS".into())
+    std::env::var("MISTER_PLIS_REPO").ok().filter(|r| r.contains('/')).unwrap_or_else(|| "michalby/mister-plis".into())
 }
 
 const INSTALLED: &str = ".installed";
