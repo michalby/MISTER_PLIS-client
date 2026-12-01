@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "window-drag",
+  "description": "On macOS the window has no title bar of its own (titleBarStyle Overlay): the pages' top bars (data-tauri-drag-region) move the window and zoom it on a double click. This is all the MISTER PLIS pages from 127.0.0.1 get.",
+  "windows": ["main"],
+  "local": true,
+  "remote": { "urls": ["http://127.0.0.1:*"] },
+  "permissions": ["core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize"]
+}
