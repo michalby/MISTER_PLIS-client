@@ -41,6 +41,15 @@ pub fn ensure(paths: &Paths, resources: &Path, progress: &dyn Fn(&str)) -> Resul
     let part = paths.runtime().join("python.partial");
     let _ = fs::remove_dir_all(&part);
     copy_dir(&src, &part).map_err(|e| format!("Couldn't copy Python: {e}"))?;
+    // the app brings only bin/python3.12 (scripts/fetch-python.sh); bin/python3 is the name the app and the virtual
+    // environments made before use
+    #[cfg(unix)]
+    {
+        let link = part.join("bin").join("python3");
+        if !link.exists() {
+            std::os::unix::fs::symlink("python3.12", &link).map_err(|e| format!("Couldn't prepare Python: {e}"))?;
+        }
+    }
     let old = paths.runtime().join("python.old");
     let _ = fs::remove_dir_all(&old);
     if dest.exists() {

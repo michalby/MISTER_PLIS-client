@@ -7,6 +7,8 @@
   downloaded while MISTER PLIS keeps working, then the app asks once before restarting it. Before pairing, or when
   the server runs code GitHub doesn't have, the app follows its channel (stable or beta) as before.
 - *Check for updates* installs in the background too, instead of stopping MISTER PLIS first.
+- **A smaller app: about 70 MB instead of 210 MB on a Mac.** The Python inside it leaves out what MISTER PLIS never
+  uses (three copies of the interpreter where one does, libpython, Tk/IDLE, 2to3, its own pip).
 - MISTER PLIS stops when the app is gone (crashed, killed, or `tauri dev` stopped), instead of running on unseen beside
   the next one (with MISTER PLIS 0.27.0).
 

@@ -23,6 +23,10 @@ Then, once, in this folder: `npm install` (Tauri's command-line tool, pinned in 
 npm run build:mac
 ```
 
+`fetch-python.sh` leaves out the parts of Python MISTER PLIS never uses (the app stays about 70 MB). After running it
+again, delete `src-tauri/target/*/python` (or touch `src-tauri/build.rs`): Tauri copies the resources into `target/`
+on a build but doesn't remove files that are gone, and a cached build doesn't copy them at all.
+
 The installer is `src-tauri/target/universal-apple-darwin/release/bundle/dmg/MISTER PLIS_<version>_universal.dmg`. It
 is not signed: people open it once as docs/INSTALLING.md says. (To sign later: an Apple Developer ID in
 `bundle.macOS.signingIdentity` of `src-tauri/tauri.conf.json`, and notarisation — nothing else changes.)

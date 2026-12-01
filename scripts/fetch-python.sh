@@ -30,6 +30,21 @@ esac
 
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
+# Leave out what MISTER PLIS never uses, so the app stays small. The app's bundler turns each link into a full copy,
+# so bin/ keeps only the interpreter itself (python3.12); the app makes bin/python3 again when it copies Python to the
+# computer (runtime.rs). On a Mac the interpreter is built with Python inside it: libpython (for programs that embed
+# Python) is unused. No Tk/IDLE windows, no 2to3, no pip of its own (venv brings pip from ensurepip).
+trim() {
+  local py="$1" target="$2"
+  case "$target" in *windows*) return ;; esac
+  ( cd "$py/bin" && find . -mindepth 1 -maxdepth 1 ! -name python3.12 -exec rm -rf {} + )
+  rm -rf "$py"/lib/tcl9* "$py"/lib/tk9* "$py"/lib/libtcl* "$py"/lib/itcl* "$py"/lib/thread*
+  case "$target" in *apple-darwin) rm -f "$py"/lib/libpython3.12.dylib ;; esac
+  local std="$py/lib/python3.12"
+  rm -rf "$std"/idlelib "$std"/tkinter "$std"/turtledemo "$std"/lib2to3 "$std"/turtle.py "$std"/lib-dynload/_tkinter.* \
+         "$std"/site-packages/pip "$std"/site-packages/pip-*.dist-info
+}
+
 CACHE=build/python
 mkdir -p "$CACHE"
 rm -rf src-tauri/resources/python/aarch64 src-tauri/resources/python/x86_64
@@ -48,5 +63,6 @@ for t in "${TARGETS[@]}"; do
   arch="${t%%-*}"
   mkdir -p "src-tauri/resources/python/$arch"
   tar -xzf "$CACHE/$file" -C "src-tauri/resources/python/$arch"
+  trim "src-tauri/resources/python/$arch/python" "$t"
   echo "Python for ${t} → src-tauri/resources/python/$arch/python"
 done
