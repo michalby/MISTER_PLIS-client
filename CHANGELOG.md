@@ -1,5 +1,9 @@
 # What changed in the MISTER PLIS app
 
+## 0.3.2 — 2026-12-01
+
+- The app's log (`instance/logs/client-app-shell.log`) says how long MISTER PLIS took to start and to stop.
+
 ## 0.3.1 — 2026-12-01
 
 - **"Restart now" no longer starts MISTER PLIS twice.** The page shown while it restarts started a second copy on the

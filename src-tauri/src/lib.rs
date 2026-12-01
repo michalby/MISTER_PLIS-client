@@ -226,12 +226,14 @@ fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), String
     if s.running.lock().unwrap().is_some() {
         return Ok(()); // one MISTER PLIS per folder: never a second beside the one running
     }
+    let began = std::time::Instant::now();
     let mut r = server::start(&s.paths, commit)?;
     if let Err(e) = server::wait_ready(&mut r, &s.paths, timeout) {
         let _ = r.child.kill();
         let _ = r.child.wait();
         return Err(e);
     }
+    note(app, &format!("MISTER PLIS {} ready after {:.1} s", &commit[..7.min(commit.len())], began.elapsed().as_secs_f32()));
     let url = r.window_url();
     *s.running.lock().unwrap() = Some(r);
     if let Some(w) = app.get_webview_window("main") {
@@ -244,8 +246,12 @@ fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), String
 fn stop_app(app: &AppHandle, why: &str) -> bool {
     let s = shell(app);
     let Some(r) = s.running.lock().unwrap().take() else { return true };
+    let began = std::time::Instant::now();
     match server::stop(r, false) {
-        Ok(()) => true,
+        Ok(()) => {
+            note(app, &format!("MISTER PLIS stopped after {:.1} s", began.elapsed().as_secs_f32()));
+            true
+        }
         Err((r, _)) => {
             let go = app
                 .dialog()
