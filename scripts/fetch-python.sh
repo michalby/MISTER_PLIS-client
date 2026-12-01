@@ -11,12 +11,15 @@ cd "$(dirname "$0")/.."
 
 PY_VERSION=3.12.13
 PY_RELEASE=20260623
-declare -A SHA=(
-  [aarch64-apple-darwin]=41df7d3ae4757e84b97874f76d634268456aaa271740d33f968d826374998fb7
-  [x86_64-apple-darwin]=a6bbea996c5f14eb55ab275889d2df45408deec504b4a7219d7b59c045b2555e
-  [x86_64-pc-windows-msvc]=de3e362376859b060fa8b856c434efa81fcf6d4ede3d6e177c7e2169670cac50
-  [x86_64-unknown-linux-gnu]=10a452caac7041357805f0c19a60576df53f1ab06d1abfc9200f1f0157cb3bd1
-)
+# a function, not an associative array: macOS's own bash is 3.2, which has none
+expected_sha() {
+  case "$1" in
+    aarch64-apple-darwin) echo 41df7d3ae4757e84b97874f76d634268456aaa271740d33f968d826374998fb7 ;;
+    x86_64-apple-darwin) echo a6bbea996c5f14eb55ab275889d2df45408deec504b4a7219d7b59c045b2555e ;;
+    x86_64-pc-windows-msvc) echo de3e362376859b060fa8b856c434efa81fcf6d4ede3d6e177c7e2169670cac50 ;;
+    x86_64-unknown-linux-gnu) echo 10a452caac7041357805f0c19a60576df53f1ab06d1abfc9200f1f0157cb3bd1 ;;
+  esac
+}
 
 case "${1:-}" in
   mac) TARGETS=(aarch64-apple-darwin x86_64-apple-darwin) ;;
@@ -38,7 +41,7 @@ for t in "${TARGETS[@]}"; do
     curl -fL --progress-bar -o "$CACHE/$file.part" "$url"
     mv "$CACHE/$file.part" "$CACHE/$file"
   fi
-  if [ "$(sha256 "$CACHE/$file")" != "${SHA[$t]}" ]; then
+  if [ "$(sha256 "$CACHE/$file")" != "$(expected_sha "$t")" ]; then
     rm -f "$CACHE/$file"
     echo "The download for ${t} doesn't match its checksum — deleted it; run this again."; exit 1
   fi
