@@ -1,5 +1,24 @@
 # What changed in the MISTER PLIS app
 
+## 0.4.0 — 2026-12-02
+
+The icon tells the truth, and the app and MISTER PLIS check that they fit:
+
+- **The icon's line says what really waits:** labels for the lab's printer and reagent changes too, not only jobs
+  ("3 waiting to be sent"); never "everything synced" while something waits.
+- **Away from the lab, calmly:** "away from the lab's server; everything is kept and sent later" instead of an
+  error. Another problem (for example an update needed) is shown as "sync stopped: …", no longer as "can't be
+  reached". Changes that need a look are counted ("2 changes need a look", with a MISTER PLIS that reports them).
+- **Sync now no longer holds up the app:** while a sync runs (up to 30 s), *Quit*, a restart and the icon's status
+  answer at once.
+- **No Stable / Beta choice while the computer follows the lab's server** (it has no effect then): the two items are
+  greyed out under "Versions follow the lab's server".
+- **A version of MISTER PLIS that needs a newer app** (it says so in its `/api/version`, `shell_api`) gives way to the
+  one before, like a version that doesn't start, and the app asks you to get its newest installer from the lab. It
+  isn't downloaded again until the app is updated.
+- MISTER PLIS's version footer shows the date of its version (`MISTER_PLIS_COMMIT_DATE`, from GitHub, kept with each
+  version).
+
 ## 0.3.3 — 2026-12-01
 
 Windows does what the Mac app does:

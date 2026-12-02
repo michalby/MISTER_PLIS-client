@@ -47,12 +47,16 @@ Everything is in one folder: `~/Library/Application Support/MISTER PLIS Client/`
   server** (MISTER PLIS reports it at each sync, every two minutes). When the server is updated, the new version is
   downloaded and installed beside the old one while MISTER PLIS keeps working, and the app asks whether to restart
   with it (or it runs at the next start). Before pairing, or when the server runs code GitHub doesn't have, the app
-  follows its channel's branch instead (at each start and once a day). A version that doesn't start gives way to the
-  one before.
+  follows its channel's branch instead (at each start and once a day); while it follows the server, the icon's
+  Stable / Beta choice is greyed out. A version that doesn't start gives way to the one before, and so does one whose
+  `/api/version` says it needs a newer app (`shell_api` without this app's `SHELL_API`): the person is asked to install
+  the newer app.
 - **Settings:** the lab's settings (tools, folders, people, updates) live on the lab's server and reach the computer at
   each sync; Settings in the window holds only the computer's own (You, Exports & printing).
 - **Closing the window** keeps MISTER PLIS running in the menu bar (Mac) or the tray (Windows), so the sync goes on.
   **Quit** is in the icon's menu, with *Sync now*, *Check for updates*, the channel, *Start at login* and the logs.
+  The icon's line says what waits for the lab's server (jobs, labels, reagent changes), when the computer is away from
+  it (nothing is lost: it is sent later), changes that need a look, and a sync that stopped for another reason.
 - **Only this app's window can use it:** MISTER PLIS listens on 127.0.0.1 only and asks for the secret the app
   started it with.
 - **No git, no Docker, nothing else to install.** On Windows the window uses Edge WebView2, which is part of Windows

@@ -42,12 +42,16 @@ computer reaches it.
   default; older ones stay on the server and its backup — *Bring here* gets one back), and the lab's jobs while the
   server is reachable.
 - **Closing the window** keeps MISTER PLIS running (and syncing) in the menu bar / tray. Its icon's menu: *Open*,
-  *Sync now*, *Check for updates*, *Stable / Beta*, *Start at login*, *Quit*.
+  *Sync now*, *Check for updates*, *Stable / Beta* (greyed out once connected: the computer then runs the lab
+  server's version), *Start at login*, *Quit*. Its line says what still waits to be sent.
 
 ## 4. When something is wrong
 
-- **"The lab's server can't be reached"**: your computer isn't on a network that reaches the server (the lab's Wi-Fi,
+- **"Away from the lab's server"** (older versions: *"The lab's server can't be reached"*): your computer isn't on a network that reaches the server (the lab's Wi-Fi,
   the VPN or Tailscale, whichever your lab uses). Nothing is lost: everything waits and is sent later.
+- **"This version of MISTER PLIS needs a newer MISTER PLIS app"**: the lab's server was updated past what your app
+  can run. Ask for the newest installer and install it over the old app; nothing is lost, and meanwhile the computer
+  keeps the version it had.
 - **MISTER PLIS doesn't start**: the icon's menu → **Show the log files**, and send `client-app.log` and
   `client-install.log` to whoever runs the server.
 - **A new computer, or a lost one:** on the server's pages, **Settings → People → Devices** lists your computers;
