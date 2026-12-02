@@ -24,6 +24,12 @@ pub struct ShellState {
     /// a server commit that couldn't be downloaded (not on GitHub): the channel is followed instead until it changes
     #[serde(default)]
     pub unavailable: Option<String>,
+    /// a commit whose MISTER PLIS doesn't support this app's SHELL_API (its /api/version `shell_api`), and the app
+    /// version that found it: not installed again until the app is updated
+    #[serde(default)]
+    pub too_new: Option<String>,
+    #[serde(default)]
+    pub too_new_for: Option<String>,
 }
 
 pub const CHANNELS: [&str; 2] = ["stable", "beta"];
@@ -34,6 +40,11 @@ impl ShellState {
         self.server_commit
             .clone()
             .filter(|c| crate::code::is_commit(c) && self.unavailable.as_deref() != Some(c) && !crate::code::branch_chosen())
+    }
+
+    /// Whether `commit` was found to need a newer version of this app.
+    pub fn needs_newer_app(&self, commit: &str) -> bool {
+        self.too_new.as_deref() == Some(commit) && self.too_new_for.as_deref() == Some(env!("CARGO_PKG_VERSION"))
     }
 
     pub fn load(paths: &Paths) -> Self {

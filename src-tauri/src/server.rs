@@ -124,8 +124,17 @@ fn client() -> reqwest::blocking::Client {
         .expect("an HTTP client")
 }
 
-/// Wait until MISTER PLIS answers (or has stopped: then the end of its log says why).
-pub fn wait_ready(r: &mut Running, paths: &Paths, timeout: Duration) -> Result<(), String> {
+/// Whether the MISTER PLIS that answered `/api/version` can be run by this app: its `shell_api` (the shell APIs its
+/// code supports) names this app's SHELL_API. A MISTER PLIS that doesn't say (older than the field) is taken to.
+pub fn supports_this_app(version: &Value) -> bool {
+    match version.get("shell_api").and_then(Value::as_array) {
+        Some(list) => list.iter().any(|v| v.as_u64() == Some(u64::from(SHELL_API))),
+        None => true,
+    }
+}
+
+/// Wait until MISTER PLIS answers (or has stopped: then the end of its log says why); its `/api/version`.
+pub fn wait_ready(r: &mut Running, paths: &Paths, timeout: Duration) -> Result<Value, String> {
     let start = Instant::now();
     let c = client();
     while start.elapsed() < timeout {
@@ -134,7 +143,7 @@ pub fn wait_ready(r: &mut Running, paths: &Paths, timeout: Duration) -> Result<(
         }
         if let Ok(resp) = c.get(format!("{}/api/version", r.base())).send() {
             if resp.status().is_success() {
-                return Ok(());
+                return Ok(resp.json().unwrap_or(Value::Null));
             }
         }
         std::thread::sleep(Duration::from_millis(500));
@@ -180,4 +189,18 @@ pub fn stop(mut r: Running, force: bool) -> Result<(), (Running, String)> {
     }
     kill(&mut r);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn shell_api() {
+        assert!(supports_this_app(&json!({"version": "0.30.0"})));
+        assert!(supports_this_app(&json!({"shell_api": [1, 2]})));
+        assert!(!supports_this_app(&json!({"shell_api": [2]})));
+        assert!(supports_this_app(&Value::Null));
+    }
 }

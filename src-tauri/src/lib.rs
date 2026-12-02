@@ -31,6 +31,11 @@ use state::{ShellState, CHANNELS};
 const READY_FIRST: Duration = Duration::from_secs(180); // the first start of a version compiles its Python files
 const READY: Duration = Duration::from_secs(90);
 
+/// Said when a version of MISTER PLIS doesn't support this app's SHELL_API (docs/CLIENT.md in mister-plis).
+const NEEDS_NEWER_APP: &str = "This version of MISTER PLIS needs a newer MISTER PLIS app. Ask whoever runs the lab's \
+server for the newest installer and install it over this one: nothing on this computer is lost. Until then this \
+computer keeps the version it had.";
+
 struct Shell {
     paths: Paths,
     resources: PathBuf,
@@ -154,6 +159,7 @@ fn start_flow(app: &AppHandle) -> Result<(), String> {
                 progress(app, &format!("{e} Starting the version this computer has."));
                 false
             }
+            Err(e) if e == NEEDS_NEWER_APP => return Err(e),
             Err(e) => return Err(format!("{e}\n\nThe first start needs the internet, to download MISTER PLIS.")),
         };
         start_current(app, &mut st, switched)
@@ -165,10 +171,15 @@ fn start_flow(app: &AppHandle) -> Result<(), String> {
 /// The version to run: the one the lab's server runs, once MISTER PLIS has heard it at a sync (a client is then never
 /// older or newer than its server); before that, the newest of the channel.
 fn wanted(st: &ShellState, channel: &str) -> Result<String, String> {
-    match st.follows_server() {
-        Some(commit) => Ok(commit),
-        None => code::latest_commit(channel),
+    let target = match st.follows_server() {
+        Some(commit) => commit,
+        None => code::latest_commit(channel)?,
+    };
+    if st.needs_newer_app(&target) {
+        // found not to support this app: keep the version this computer has until the app is updated
+        return st.current.clone().ok_or_else(|| NEEDS_NEWER_APP.to_string());
     }
+    Ok(target)
 }
 
 /// Install `latest` if it isn't the current version; returns whether the current version changed.
@@ -208,38 +219,76 @@ fn install_and_switch(app: &AppHandle, st: &mut ShellState, latest: &str) -> Res
     }
 }
 
-/// Start the current version; a version that was just installed and doesn't start gives way to the one before.
+/// Start the current version; a version that was just installed and doesn't start gives way to the one before, and
+/// so does one that doesn't support this app (SHELL_API), with a word to update the app.
 fn start_current(app: &AppHandle, st: &mut ShellState, just_switched: bool) -> Result<(), String> {
     let s = shell(app);
     let commit = st.current.clone().ok_or("No version of MISTER PLIS is installed yet.")?;
     progress(app, "Starting MISTER PLIS…");
-    match launch(app, &commit, if just_switched { READY_FIRST } else { READY }) {
+    let e = match launch(app, &commit, if just_switched { READY_FIRST } else { READY }) {
         Ok(()) => {
             let keep: Vec<&str> = [st.current.as_deref(), st.previous.as_deref()].into_iter().flatten().collect();
             code::prune(&s.paths, &keep);
-            Ok(())
+            return Ok(());
         }
-        Err(e) if just_switched && st.previous.is_some() => {
-            progress(app, "The new version didn't start; going back to the one before.");
-            std::mem::swap(&mut st.current, &mut st.previous);
-            st.save(&s.paths)?;
-            let back = st.current.clone().unwrap();
-            launch(app, &back, READY).map_err(|e2| format!("{e}\n\n{e2}"))
+        Err(e) => e,
+    };
+    let too_new = matches!(e, Launch::NeedsNewerApp);
+    if too_new {
+        st.too_new = Some(commit.clone());
+        st.too_new_for = Some(env!("CARGO_PKG_VERSION").to_string());
+        st.save(&s.paths)?;
+    }
+    let back = st.previous.clone().filter(|p| *p != commit && code::is_installed(&s.paths, p));
+    let Some(back) = back.filter(|_| just_switched || too_new) else { return Err(e.text()) };
+    progress(app, if too_new {
+        "This version of MISTER PLIS needs a newer app; going back to the one before."
+    } else {
+        "The new version didn't start; going back to the one before."
+    });
+    std::mem::swap(&mut st.current, &mut st.previous);
+    st.save(&s.paths)?;
+    launch(app, &back, READY).map_err(|e2| format!("{}\n\n{}", e.text(), e2.text()))?;
+    if too_new {
+        app.dialog().message(NEEDS_NEWER_APP).title("MISTER PLIS").kind(MessageDialogKind::Warning).show(|_| {});
+    }
+    Ok(())
+}
+
+/// Why a version didn't start.
+enum Launch {
+    Failed(String),
+    /// it started, but its /api/version `shell_api` doesn't name this app's SHELL_API
+    NeedsNewerApp,
+}
+
+impl Launch {
+    fn text(&self) -> String {
+        match self {
+            Launch::Failed(e) => e.clone(),
+            Launch::NeedsNewerApp => NEEDS_NEWER_APP.into(),
         }
-        Err(e) => Err(e),
     }
 }
 
-fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), String> {
+fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), Launch> {
     let s = shell(app);
     if s.running.lock().unwrap().is_some() {
         return Ok(()); // one MISTER PLIS per folder: never a second beside the one running
     }
     let began = std::time::Instant::now();
-    let mut r = server::start(&s.paths, commit)?;
-    if let Err(e) = server::wait_ready(&mut r, &s.paths, timeout) {
-        server::kill(&mut r);
-        return Err(e);
+    let mut r = server::start(&s.paths, commit).map_err(Launch::Failed)?;
+    match server::wait_ready(&mut r, &s.paths, timeout) {
+        Err(e) => {
+            server::kill(&mut r);
+            return Err(Launch::Failed(e));
+        }
+        Ok(version) if !server::supports_this_app(&version) => {
+            note(app, &format!("MISTER PLIS {} doesn't support this app's SHELL_API {}", &commit[..7.min(commit.len())], server::SHELL_API));
+            let _ = server::stop(r, true);
+            return Err(Launch::NeedsNewerApp);
+        }
+        Ok(_) => {}
     }
     note(app, &format!("MISTER PLIS {} ready after {:.1} s", &commit[..7.min(commit.len())], began.elapsed().as_secs_f32()));
     let url = r.window_url();
@@ -250,7 +299,7 @@ fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), String
         std::thread::spawn(move || code::remember_date(&paths, &c));
     }
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.navigate(url.parse().map_err(|e| format!("{e}"))?);
+        let _ = w.navigate(url.parse().map_err(|e| Launch::Failed(format!("{e}")))?);
     }
     Ok(())
 }
@@ -356,7 +405,17 @@ fn prepare_update(app: &AppHandle, quiet: bool) -> Result<Option<(ShellState, St
     let mut st = ShellState::load(&s.paths);
     let Some(channel) = st.channel.clone() else { return Ok(None) };
     loop {
-        let target = wanted(&st, &channel)?;
+        let raw = match st.follows_server() {
+            Some(c) => c,
+            None => code::latest_commit(&channel)?,
+        };
+        if st.needs_newer_app(&raw) && st.current.as_deref() != Some(raw.as_str()) {
+            if !quiet {
+                app.dialog().message(NEEDS_NEWER_APP).title("MISTER PLIS").kind(MessageDialogKind::Warning).blocking_show();
+            }
+            return Ok(None);
+        }
+        let target = raw;
         let from_server = st.follows_server().as_deref() == Some(target.as_str());
         if st.current.as_deref() == Some(target.as_str()) {
             if !quiet {
@@ -498,7 +557,9 @@ fn follow_server(app: &AppHandle, status: &serde_json::Value) {
         }
     }
     if let Some(c) = st.follows_server() {
-        let new = st.current.as_deref() != Some(c.as_str()) && s.offered.lock().unwrap().as_deref() != Some(c.as_str());
+        let new = st.current.as_deref() != Some(c.as_str())
+            && !st.needs_newer_app(&c)
+            && s.offered.lock().unwrap().as_deref() != Some(c.as_str());
         if new && !*s.busy.lock().unwrap() {
             let app2 = app.clone();
             std::thread::spawn(move || check_updates(&app2, true));
