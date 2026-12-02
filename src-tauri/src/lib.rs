@@ -244,6 +244,11 @@ fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), String
     note(app, &format!("MISTER PLIS {} ready after {:.1} s", &commit[..7.min(commit.len())], began.elapsed().as_secs_f32()));
     let url = r.window_url();
     *s.running.lock().unwrap() = Some(r);
+    if code::commit_date(&s.paths, commit).is_none() {
+        // a version installed by an app before 0.4.0: its date, for MISTER PLIS's next start
+        let (paths, c) = (s.paths.clone(), commit.to_string());
+        std::thread::spawn(move || code::remember_date(&paths, &c));
+    }
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.navigate(url.parse().map_err(|e| format!("{e}"))?);
     }

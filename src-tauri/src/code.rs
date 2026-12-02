@@ -16,6 +16,8 @@ pub fn repo() -> String {
 }
 
 const INSTALLED: &str = ".installed";
+/// The commit's date (ISO 8601, from GitHub), for MISTER PLIS's version footer (MISTER_PLIS_COMMIT_DATE)
+const COMMIT_DATE: &str = ".commit-date";
 
 fn http() -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
@@ -60,6 +62,43 @@ pub fn latest_commit(channel: &str) -> Result<String, String> {
     }
 }
 
+/// When the commit was made (its committer date, ISO 8601: 2026-12-01T10:00:00Z), as GitHub says.
+fn fetch_commit_date(commit: &str) -> Result<String, String> {
+    let url = format!("https://api.github.com/repos/{}/commits/{commit}", repo());
+    let r = http()?
+        .get(url)
+        .header("Accept", "application/vnd.github+json")
+        .timeout(std::time::Duration::from_secs(20))
+        .send()
+        .map_err(|e| e.to_string())?;
+    if !r.status().is_success() {
+        return Err(format!("GitHub answered {}", r.status()));
+    }
+    let v: serde_json::Value = r.json().map_err(|e| e.to_string())?;
+    let date = v.pointer("/commit/committer/date").and_then(|d| d.as_str()).unwrap_or("").trim().to_string();
+    let plausible = date.len() >= 10 && date.len() <= 40 && date.chars().all(|c| c.is_ascii_alphanumeric() || "-:+.".contains(c));
+    if plausible {
+        Ok(date)
+    } else {
+        Err("GitHub's answer had no date.".into())
+    }
+}
+
+/// Remember an installed version's commit date beside it (once; nothing happens when GitHub can't be reached).
+pub fn remember_date(paths: &Paths, commit: &str) {
+    let file = paths.version(commit).join(COMMIT_DATE);
+    if is_commit(commit) && !file.is_file() {
+        if let Ok(date) = fetch_commit_date(commit) {
+            let _ = fs::write(file, date);
+        }
+    }
+}
+
+/// The commit date remembered for a version, if any.
+pub fn commit_date(paths: &Paths, commit: &str) -> Option<String> {
+    fs::read_to_string(paths.version(commit).join(COMMIT_DATE)).ok().map(|d| d.trim().to_string()).filter(|d| !d.is_empty())
+}
+
 pub fn is_installed(paths: &Paths, commit: &str) -> bool {
     paths.version(commit).join(INSTALLED).is_file() && paths.venv_python(commit).is_file()
 }
@@ -87,6 +126,7 @@ pub fn install(paths: &Paths, commit: &str, progress: &dyn Fn(&str)) -> Result<(
     if !dir.join("code").join("mister_plis").join("__init__.py").is_file() {
         return Err("The download isn't MISTER PLIS's code.".into());
     }
+    remember_date(paths, commit); // GitHub was just reached: its date for MISTER PLIS's version footer
 
     progress("Preparing its Python environment…");
     let log = paths.logs().join("client-install.log");

@@ -73,7 +73,11 @@ pub fn start(paths: &Paths, commit: &str) -> Result<Running, String> {
     let log = paths.logs().join("client-app.log");
     let out = fs::OpenOptions::new().create(true).append(true).open(&log).map_err(|e| e.to_string())?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
-    let child = command(&paths.venv_python(commit))
+    let mut cmd = command(&paths.venv_python(commit));
+    if let Some(date) = crate::code::commit_date(paths, commit) {
+        cmd.env("MISTER_PLIS_COMMIT_DATE", date); // its version footer (mister_plis/updater.head_info)
+    }
+    let child = cmd
         .args(["-m", "mister_plis", "--host", "127.0.0.1", "--port"])
         .arg(port.to_string())
         .current_dir(paths.version(commit).join("code"))
