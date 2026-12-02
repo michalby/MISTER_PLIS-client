@@ -47,6 +47,12 @@ fn shell(app: &AppHandle) -> tauri::State<'_, Shell> {
     app.state::<Shell>()
 }
 
+/// How to reach the MISTER PLIS that runs, if one does. The lock is let go at once: a request to it (a sync takes up
+/// to 30 s) must never hold up Quit, a restart or the status check.
+fn link(app: &AppHandle) -> Option<server::Link> {
+    shell(app).running.lock().unwrap().as_ref().map(|r| r.link.clone())
+}
+
 /// A line on the setup page while MISTER PLIS is being prepared.
 fn progress(app: &AppHandle, text: &str) {
     note(app, text);
@@ -418,21 +424,16 @@ fn on_menu(app: &AppHandle, id: &str) {
         "open" => show_main(&app),
         "sync" => {
             std::thread::spawn(move || {
-                let s = shell(&app);
-                let guard = s.running.lock().unwrap();
-                if let Some(r) = guard.as_ref() {
-                    let _ = server::api(r, "POST", "/api/client/sync", None);
+                if let Some(l) = link(&app) {
+                    let _ = server::api(&l, "POST", "/api/client/sync", None);
                 }
             });
         }
         "server" => {
-            let address = {
-                let s = shell(&app);
-                let guard = s.running.lock().unwrap();
-                guard.as_ref().and_then(|r| server::api(r, "GET", "/api/client/status", None).ok())
-                    .and_then(|v| v.get("server").and_then(|a| a.as_str()).map(String::from))
-                    .filter(|a| !a.is_empty())
-            };
+            let address = link(&app)
+                .and_then(|l| server::api(&l, "GET", "/api/client/status", None).ok())
+                .and_then(|v| v.get("server").and_then(|a| a.as_str()).map(String::from))
+                .filter(|a| !a.is_empty());
             match address {
                 Some(a) => {
                     let _ = app.opener().open_url(a, None::<&str>);
@@ -494,11 +495,7 @@ fn watch_status(app: AppHandle) {
     let mut was_waiting: Option<u64> = None;
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(15));
-        let text = {
-            let s = shell(&app);
-            let guard = s.running.lock().unwrap();
-            guard.as_ref().and_then(|r| server::api(r, "GET", "/api/client/status", None).ok())
-        };
+        let text = link(&app).and_then(|l| server::api(&l, "GET", "/api/client/status", None).ok());
         let Some(st) = text else { continue };
         follow_server(&app, &st);
         let waiting_now = st.get("waiting").and_then(|v| v.as_u64()).unwrap_or(0);

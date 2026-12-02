@@ -17,17 +17,31 @@ pub const SHELL_API: u32 = 1;
 
 pub struct Running {
     pub child: Child,
+    pub link: Link,
+}
+
+/// How to reach the MISTER PLIS that runs: its port and launch secret. A copy is taken to ask it something, so that
+/// the lock on the running MISTER PLIS isn't held during the request (a sync can take 30 s; Quit and the status check
+/// must not wait for it).
+#[derive(Clone, Debug)]
+pub struct Link {
     pub port: u16,
     pub secret: String,
 }
 
-impl Running {
+impl Link {
     pub fn base(&self) -> String {
         format!("http://127.0.0.1:{}", self.port)
     }
+}
+
+impl Running {
+    pub fn base(&self) -> String {
+        self.link.base()
+    }
     /// The address the window opens: the first page, with the launch secret (the app turns it into a cookie).
     pub fn window_url(&self) -> String {
-        format!("{}/?launch={}", self.base(), self.secret)
+        format!("{}/?launch={}", self.base(), self.link.secret)
     }
 }
 
@@ -76,7 +90,7 @@ pub fn start(paths: &Paths, commit: &str) -> Result<Running, String> {
         .stderr(Stdio::from(err))
         .spawn()
         .map_err(|e| format!("MISTER PLIS couldn't start: {e}"))?;
-    Ok(Running { child, port, secret })
+    Ok(Running { child, link: Link { port, secret } })
 }
 
 /// Stop MISTER PLIS at once, without letting it finish. On Windows the venv's `python.exe` is a launcher that runs the
@@ -131,7 +145,7 @@ pub fn log_tail(paths: &Paths, lines: usize) -> String {
 }
 
 /// Ask MISTER PLIS something (`/api/client/…`) as the app itself.
-pub fn api(r: &Running, method: &str, path: &str, body: Option<Value>) -> Result<Value, (u16, String)> {
+pub fn api(r: &Link, method: &str, path: &str, body: Option<Value>) -> Result<Value, (u16, String)> {
     let c = client();
     let url = format!("{}{}", r.base(), path);
     let req = match method {
@@ -150,7 +164,7 @@ pub fn api(r: &Running, method: &str, path: &str, body: Option<Value>) -> Result
 
 /// Stop MISTER PLIS: it finishes writing first. Returns Err when a job still runs and `force` is false.
 pub fn stop(mut r: Running, force: bool) -> Result<(), (Running, String)> {
-    if let Err((409, msg)) = api(&r, "POST", "/api/client/quit", Some(serde_json::json!({ "force": force }))) {
+    if let Err((409, msg)) = api(&r.link, "POST", "/api/client/quit", Some(serde_json::json!({ "force": force }))) {
         return Err((r, msg));
     }
     let start = Instant::now();
