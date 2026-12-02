@@ -1,5 +1,10 @@
 # What changed in the MISTER PLIS app
 
+## 0.4.1 — 2026-12-02
+
+- **Dragging files onto a tool works again:** the window no longer catches dropped files itself (Tauri's own file
+  drop), so they reach the page's drop zones, as in a browser.
+
 ## 0.4.0 — 2026-12-02
 
 The icon tells the truth, and the app and MISTER PLIS check that they fit:
