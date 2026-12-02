@@ -6,8 +6,7 @@ use crate::paths::Paths;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ShellState {
-    /// "stable" or "beta" (the branches of mister-plis); None until chosen at the first start. An app built with its
-    /// channel (or a developer's branch) never asks and ignores this: [`ShellState::channel_now`]
+    /// "stable" or "beta" (the branches of mister-plis); None until chosen at the first start
     pub channel: Option<String>,
     /// the commit of MISTER PLIS that runs (a folder in versions/)
     pub current: Option<String>,
@@ -41,11 +40,6 @@ impl ShellState {
         self.server_commit
             .clone()
             .filter(|c| crate::code::is_commit(c) && self.unavailable.as_deref() != Some(c) && !crate::code::branch_chosen())
-    }
-
-    /// The channel the app follows: fixed by how it was built (code::fixed_channel), else the one chosen in it.
-    pub fn channel_now(&self) -> Option<String> {
-        crate::code::fixed_channel().or_else(|| self.channel.clone())
     }
 
     /// Whether `commit` was found to need a newer version of this app.

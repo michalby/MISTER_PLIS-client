@@ -32,36 +32,15 @@ pub fn is_commit(s: &str) -> bool {
     s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// A branch a developer chose: MISTER_PLIS_BRANCH when the app starts, else MISTER_PLIS_BRANCH when it was built
-/// (a test build of a branch of one's own, e.g. alpha, that opens with a double click).
-fn chosen_branch() -> Option<String> {
-    std::env::var("MISTER_PLIS_BRANCH")
-        .ok()
-        .or_else(|| option_env!("MISTER_PLIS_BRANCH").map(str::to_string))
-        .map(|b| b.trim().to_string())
-        .filter(|b| !b.is_empty())
-}
-
-/// The channel built into the app (MISTER_PLIS_CHANNEL=stable or beta when building; build.rs refuses another value):
-/// one installer for a lab's people (stable) and one for its testers (beta), neither asking at the first start.
-pub fn built_channel() -> Option<&'static str> {
-    option_env!("MISTER_PLIS_CHANNEL").map(str::trim).filter(|c| !c.is_empty())
-}
-
-/// The channel this app follows whatever was chosen in it: a developer's branch, else the channel built into it.
-/// None: the person chooses (at the first start, then in the icon's menu).
-pub fn fixed_channel() -> Option<String> {
-    chosen_branch().or_else(|| built_channel().map(str::to_string))
-}
-
-/// The branch a channel follows: its own name (stable, beta), or the branch a developer chose.
+/// The branch a channel follows: its own name (stable, beta); a developer trying a branch of their own sets
+/// MISTER_PLIS_BRANCH.
 pub fn branch(channel: &str) -> String {
-    chosen_branch().unwrap_or_else(|| channel.to_string())
+    std::env::var("MISTER_PLIS_BRANCH").ok().filter(|b| !b.trim().is_empty()).unwrap_or_else(|| channel.to_string())
 }
 
 /// Whether a developer chose the branch (MISTER_PLIS_BRANCH): then the app follows it, not the lab's server.
 pub fn branch_chosen() -> bool {
-    chosen_branch().is_some()
+    std::env::var("MISTER_PLIS_BRANCH").ok().is_some_and(|b| !b.trim().is_empty())
 }
 
 /// The commit the channel's branch is at now.

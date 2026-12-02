@@ -33,28 +33,6 @@ open it once as docs/INSTALLING.md says. Without that ad-hoc signature, the app'
 macOS would call a downloaded copy *damaged* (`codesign -v --deep` on the built app checks it). To sign later: an Apple
 Developer ID in place of `-`, and notarisation — nothing else changes.
 
-## Two installers: stable for the lab, beta for its testers
-
-Built as above, the app asks at its first start whether to follow **stable** or **beta** (and the icon's menu can
-change it). To hand out installers that don't ask, build the channel into each:
-
-```bash
-MISTER_PLIS_CHANNEL=stable npm run build:mac
-```
-
-```bash
-MISTER_PLIS_CHANNEL=beta npm run build:mac
-```
-
-Rename each installer after its build (both are called `MISTER PLIS_<version>_universal.dmg`), e.g. to
-`… _universal-beta.dmg`. On Windows: `$env:MISTER_PLIS_CHANNEL="beta"; npm run build:windows`. Any other value
-stops the build. Such an app follows its channel's newest version until it is paired, then its lab's server's version,
-as any other; its icon's menu shows the channel without a choice. The two are the same app (one data folder on a
-computer): a tester installs the beta one instead of the stable one, not beside it.
-
-`MISTER_PLIS_BRANCH=<branch>` when building does the same for a branch of mister-plis (a test build of `alpha`), but
-such an app follows its branch even when paired, not its lab's server.
-
 ## Windows x64
 
 ```powershell

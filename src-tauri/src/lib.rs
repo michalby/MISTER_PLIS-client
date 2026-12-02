@@ -95,7 +95,7 @@ fn shell_info(app: AppHandle) -> serde_json::Value {
     let s = shell(&app);
     let st = ShellState::load(&s.paths);
     json!({
-        "channel": st.channel_now(), "fixed": code::fixed_channel().is_some(), "current": st.current, "version": env!("CARGO_PKG_VERSION"),
+        "channel": st.channel, "current": st.current, "version": env!("CARGO_PKG_VERSION"),
         "repo": code::repo(), "folder": s.paths.root.display().to_string(),
     })
 }
@@ -104,10 +104,6 @@ fn shell_info(app: AppHandle) -> serde_json::Value {
 fn choose_channel(app: AppHandle, channel: String) -> Result<(), String> {
     if !CHANNELS.contains(&channel.as_str()) {
         return Err("Choose stable or beta.".into());
-    }
-    if code::fixed_channel().is_some() {
-        boot(app); // this app's channel is built into it: nothing to choose
-        return Ok(());
     }
     let s = shell(&app);
     let mut st = ShellState::load(&s.paths);
@@ -152,7 +148,7 @@ fn start_flow(app: &AppHandle) -> Result<(), String> {
         }
         runtime::ensure(&s.paths, &s.resources, &|t| progress(app, t))?;
         let mut st = ShellState::load(&s.paths);
-        let Some(channel) = st.channel_now() else {
+        let Some(channel) = st.channel.clone() else {
             let _ = app.emit("need-channel", json!({}));
             return Ok(());
         };
@@ -207,7 +203,7 @@ fn install_and_switch(app: &AppHandle, st: &mut ShellState, latest: &str) -> Res
             // the server runs code GitHub doesn't have (not pushed yet): follow the channel until the server changes
             st.unavailable = Some(latest.to_string());
             st.save(&s.paths)?;
-            let channel = st.channel_now().unwrap_or_else(|| "stable".into());
+            let channel = st.channel.clone().unwrap_or_else(|| "stable".into());
             progress(app, &format!("The lab's server's version couldn't be downloaded ({e}); taking the newest {channel} version."));
             match code::latest_commit(&channel) {
                 Ok(next) => install_and_switch(app, st, &next),
@@ -371,7 +367,7 @@ fn check_updates(app: &AppHandle, quiet: bool) {
     let question = if from_server {
         format!("The lab's server now runs a new version of MISTER PLIS ({}). It is ready on this computer too: restart MISTER PLIS with it now?", &target[..7])
     } else {
-        format!("A new {} version of MISTER PLIS is ready ({}). Restart MISTER PLIS with it now?", st.channel_now().unwrap_or_default(), &target[..7])
+        format!("A new {} version of MISTER PLIS is ready ({}). Restart MISTER PLIS with it now?", st.channel.clone().unwrap_or_default(), &target[..7])
     };
     let ok = app
         .dialog()
@@ -407,7 +403,7 @@ fn check_updates(app: &AppHandle, quiet: bool) {
 fn prepare_update(app: &AppHandle, quiet: bool) -> Result<Option<(ShellState, String)>, String> {
     let s = shell(app);
     let mut st = ShellState::load(&s.paths);
-    let Some(channel) = st.channel_now() else { return Ok(None) };
+    let Some(channel) = st.channel.clone() else { return Ok(None) };
     loop {
         let raw = match st.follows_server() {
             Some(c) => c,
@@ -466,8 +462,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let st = ShellState::load(&shell(app).paths);
     // while paired, the version is the lab's server's: the channel has no effect then, so it can't be chosen
     let follows = st.follows_server().is_some();
-    let fixed = code::fixed_channel();
-    let channel = st.channel_now().unwrap_or_default();
+    let channel = st.channel.unwrap_or_default();
     let login = app.autolaunch().is_enabled().unwrap_or(false);
     let open = MenuItem::with_id(app, "open", "Open MISTER PLIS", true, None::<&str>)?;
     let sync = MenuItem::with_id(app, "sync", "Sync now", true, None::<&str>)?;
@@ -477,14 +472,6 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let stable = CheckMenuItem::with_id(app, "ch-stable", "Stable versions", !follows, channel == "stable", None::<&str>)?;
     let beta = CheckMenuItem::with_id(app, "ch-beta", "Beta versions (testing)", !follows, channel == "beta", None::<&str>)?;
     let follow_note = MenuItem::with_id(app, "follows", "Versions follow the lab's server", false, None::<&str>)?;
-    // an app built with its channel shows it, without a choice
-    let fixed_label = match fixed.as_deref() {
-        Some("stable") => "Stable versions".to_string(),
-        Some("beta") => "Beta versions (testing)".to_string(),
-        Some(b) => format!("Versions of the {b} branch"),
-        None => String::new(),
-    };
-    let fixed_note = MenuItem::with_id(app, "fixed", fixed_label, false, None::<&str>)?;
     let login = CheckMenuItem::with_id(app, "login", "Start at login", true, login, None::<&str>)?;
     let logs = MenuItem::with_id(app, "logs", "Show the log files", true, None::<&str>)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
@@ -493,12 +480,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     if follows {
         items.push(&follow_note);
     }
-    if fixed.is_some() {
-        items.push(&fixed_note);
-    } else {
-        items.extend([&stable as &dyn tauri::menu::IsMenuItem<tauri::Wry>, &beta]);
-    }
-    items.extend([&login as &dyn tauri::menu::IsMenuItem<tauri::Wry>, &logs, &sep2, &quit]);
+    items.extend([&stable as &dyn tauri::menu::IsMenuItem<tauri::Wry>, &beta, &login, &logs, &sep2, &quit]);
     Menu::with_items(app, &items)
 }
 
@@ -537,8 +519,8 @@ fn on_menu(app: &AppHandle, id: &str) {
         "updates" => {
             std::thread::spawn(move || check_updates(&app, false));
         }
-        "ch-stable" if code::fixed_channel().is_none() => set_channel(&app, "stable"),
-        "ch-beta" if code::fixed_channel().is_none() => set_channel(&app, "beta"),
+        "ch-stable" => set_channel(&app, "stable"),
+        "ch-beta" => set_channel(&app, "beta"),
         "login" => {
             let al = app.autolaunch();
             let _ = if al.is_enabled().unwrap_or(false) { al.disable() } else { al.enable() };
