@@ -111,7 +111,9 @@ fn choose_channel(app: AppHandle, channel: String) -> Result<(), String> {
 #[tauri::command]
 fn boot(app: AppHandle) {
     std::thread::spawn(move || {
-        if let Err(e) = start_flow(&app) {
+        let r = start_flow(&app);
+        refresh_menu(&app); // whether it follows the lab's server may have changed (a server commit not on GitHub)
+        if let Err(e) = r {
             fail(&app, &e);
         }
     });
@@ -301,6 +303,7 @@ fn check_updates(app: &AppHandle, quiet: bool) {
     }
     let found = prepare_update(app, quiet);
     *s.busy.lock().unwrap() = false;
+    refresh_menu(app);
     let (mut st, target) = match found {
         Ok(Some(found)) => found,
         Ok(None) => return,
@@ -393,24 +396,28 @@ fn set_channel(app: &AppHandle, channel: &str) {
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let st = ShellState::load(&shell(app).paths);
+    // while paired, the version is the lab's server's: the channel has no effect then, so it can't be chosen
+    let follows = st.follows_server().is_some();
     let channel = st.channel.unwrap_or_default();
     let login = app.autolaunch().is_enabled().unwrap_or(false);
-    Menu::with_items(
-        app,
-        &[
-            &MenuItem::with_id(app, "open", "Open MISTER PLIS", true, None::<&str>)?,
-            &MenuItem::with_id(app, "sync", "Sync now", true, None::<&str>)?,
-            &MenuItem::with_id(app, "server", "Open the lab's server in the browser", true, None::<&str>)?,
-            &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "updates", "Check for updates…", true, None::<&str>)?,
-            &CheckMenuItem::with_id(app, "ch-stable", "Stable versions", true, channel == "stable", None::<&str>)?,
-            &CheckMenuItem::with_id(app, "ch-beta", "Beta versions (testing)", true, channel == "beta", None::<&str>)?,
-            &CheckMenuItem::with_id(app, "login", "Start at login", true, login, None::<&str>)?,
-            &MenuItem::with_id(app, "logs", "Show the log files", true, None::<&str>)?,
-            &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", "Quit MISTER PLIS", true, None::<&str>)?,
-        ],
-    )
+    let open = MenuItem::with_id(app, "open", "Open MISTER PLIS", true, None::<&str>)?;
+    let sync = MenuItem::with_id(app, "sync", "Sync now", true, None::<&str>)?;
+    let server = MenuItem::with_id(app, "server", "Open the lab's server in the browser", true, None::<&str>)?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let updates = MenuItem::with_id(app, "updates", "Check for updates…", true, None::<&str>)?;
+    let stable = CheckMenuItem::with_id(app, "ch-stable", "Stable versions", !follows, channel == "stable", None::<&str>)?;
+    let beta = CheckMenuItem::with_id(app, "ch-beta", "Beta versions (testing)", !follows, channel == "beta", None::<&str>)?;
+    let follow_note = MenuItem::with_id(app, "follows", "Versions follow the lab's server", false, None::<&str>)?;
+    let login = CheckMenuItem::with_id(app, "login", "Start at login", true, login, None::<&str>)?;
+    let logs = MenuItem::with_id(app, "logs", "Show the log files", true, None::<&str>)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit MISTER PLIS", true, None::<&str>)?;
+    let mut items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![&open, &sync, &server, &sep1, &updates];
+    if follows {
+        items.push(&follow_note);
+    }
+    items.extend([&stable as &dyn tauri::menu::IsMenuItem<tauri::Wry>, &beta, &login, &logs, &sep2, &quit]);
+    Menu::with_items(app, &items)
 }
 
 fn refresh_menu(app: &AppHandle) {
@@ -478,8 +485,12 @@ fn follow_server(app: &AppHandle, status: &serde_json::Value) {
         .filter(|c| paired && code::is_commit(c));
     let mut st = ShellState::load(&s.paths);
     if st.server_commit != commit {
+        let was = st.follows_server().is_some();
         st.server_commit = commit;
         let _ = st.save(&s.paths);
+        if st.follows_server().is_some() != was {
+            refresh_menu(app); // the channel can be chosen only while the app doesn't follow the server
+        }
     }
     if let Some(c) = st.follows_server() {
         let new = st.current.as_deref() != Some(c.as_str()) && s.offered.lock().unwrap().as_deref() != Some(c.as_str());
