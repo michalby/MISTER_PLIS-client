@@ -9,6 +9,7 @@ mod proc;
 mod runtime;
 mod server;
 mod state;
+mod status;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -489,8 +490,8 @@ fn follow_server(app: &AppHandle, status: &serde_json::Value) {
     }
 }
 
-/// Every 15 seconds: the status line under the icon ("2 jobs to send", "can't reach the lab's server"), and a
-/// notification when jobs that ran on the lab's server have come back.
+/// Every 15 seconds: the status line under the icon (status.rs: what waits, away from the lab's server, changes that
+/// need a look, a sync that stopped), and a notification when jobs that ran on the lab's server have come back.
 fn watch_status(app: AppHandle) {
     let mut was_waiting: Option<u64> = None;
     std::thread::spawn(move || loop {
@@ -511,20 +512,7 @@ fn watch_status(app: AppHandle) {
             }
         }
         was_waiting = Some(waiting_now);
-        let mut line = String::from("MISTER PLIS");
-        if !st.get("paired").and_then(|v| v.as_bool()).unwrap_or(false) {
-            line.push_str(" — not connected to a lab server");
-        } else {
-            let to_send = st.get("to_send").and_then(|v| v.as_u64()).unwrap_or(0);
-            let waiting = st.get("waiting").and_then(|v| v.as_u64()).unwrap_or(0);
-            if to_send + waiting > 0 {
-                line.push_str(&format!(" — {} to send", to_send + waiting));
-            } else if st.get("last_error").and_then(|v| v.as_str()).map(|e| !e.is_empty()).unwrap_or(false) {
-                line.push_str(" — the lab's server can't be reached");
-            } else {
-                line.push_str(" — everything synced");
-            }
-        }
+        let line = status::line(&st);
         if let Some(tray) = app.tray_by_id("main") {
             let _ = tray.set_tooltip(Some(line));
         }
