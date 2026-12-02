@@ -42,6 +42,18 @@ fn chosen_branch() -> Option<String> {
         .filter(|b| !b.is_empty())
 }
 
+/// The channel built into the app (MISTER_PLIS_CHANNEL=stable or beta when building; build.rs refuses another value):
+/// one installer for a lab's people (stable) and one for its testers (beta), neither asking at the first start.
+pub fn built_channel() -> Option<&'static str> {
+    option_env!("MISTER_PLIS_CHANNEL").map(str::trim).filter(|c| !c.is_empty())
+}
+
+/// The channel this app follows whatever was chosen in it: a developer's branch, else the channel built into it.
+/// None: the person chooses (at the first start, then in the icon's menu).
+pub fn fixed_channel() -> Option<String> {
+    chosen_branch().or_else(|| built_channel().map(str::to_string))
+}
+
 /// The branch a channel follows: its own name (stable, beta), or the branch a developer chose.
 pub fn branch(channel: &str) -> String {
     chosen_branch().unwrap_or_else(|| channel.to_string())

@@ -16,6 +16,10 @@ The icon tells the truth, and the app and MISTER PLIS check that they fit:
 - **A version of MISTER PLIS that needs a newer app** (it says so in its `/api/version`, `shell_api`) gives way to the
   one before, like a version that doesn't start, and the app asks you to get its newest installer from the lab. It
   isn't downloaded again until the app is updated.
+- **Installers with their channel built in** (`MISTER_PLIS_CHANNEL=stable` or `beta` when building, docs/BUILDING.md):
+  one for the lab, one for its testers; neither asks at the first start, and the icon's menu shows the channel without
+  a choice. `MISTER_PLIS_BRANCH` when building does the same for a branch (a test build of `alpha`).
+- **The Mac app is signed ad hoc,** so its signature covers its files: a downloaded copy is no longer called *damaged*.
 - MISTER PLIS's version footer shows the date of its version (`MISTER_PLIS_COMMIT_DATE`, from GitHub, kept with each
   version).
 
