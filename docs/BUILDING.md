@@ -58,7 +58,8 @@ MISTER_PLIS_BRANCH=my-branch npm run dev
 ```
 
 `MISTER_PLIS_BRANCH` makes the app follow a branch of your own instead of stable / beta, and `MISTER_PLIS_REPO=owner/name`
-a fork. On Linux (`./scripts/fetch-python.sh linux`, with Tauri's Linux packages: webkit2gtk-4.1, gtk3,
+a fork. Set when building (`MISTER_PLIS_BRANCH=alpha npm run build:mac`), the branch is built into the app, for a
+test copy that opens with a double click. On Linux (`./scripts/fetch-python.sh linux`, with Tauri's Linux packages: webkit2gtk-4.1, gtk3,
 libayatana-appindicator) the app runs too, for trying it; Linux isn't one of its systems.
 
 ## A new version of the app
