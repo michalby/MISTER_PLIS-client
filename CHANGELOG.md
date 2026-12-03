@@ -1,5 +1,12 @@
 # What changed in the MISTER PLIS app
 
+## 0.5.0 — 2026-12-03
+
+- **Notifications you choose:** the app shows what MISTER PLIS has for you as the computer's own notifications (macOS,
+  Windows, Linux) — jobs back from the lab's server, syncs that worked or stopped, changes that need a look —, as you
+  chose them on Settings → You (MISTER PLIS 0.42.0 or newer; with an older one, only jobs back from the server, as
+  before). A tool that runs on the computer itself isn't announced.
+
 ## 0.4.1 — 2026-12-02
 
 - **Dragging files onto a tool works again:** the window no longer catches dropped files itself (Tauri's own file

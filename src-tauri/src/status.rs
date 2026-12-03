@@ -67,6 +67,23 @@ pub fn line(st: &Value) -> String {
     line
 }
 
+/// The notifications MISTER PLIS gives the app (`/api/client/notifications`, from 0.42.0): (title, text) for each,
+/// oldest first; "MISTER PLIS" for one without a title.
+pub fn notifications(v: &Value) -> Vec<(String, String)> {
+    v.get("items")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .map(|i| {
+                    let title = text(i, "title");
+                    (if title.is_empty() { "MISTER PLIS" } else { title }.to_string(), text(i, "body").to_string())
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,6 +124,14 @@ mod tests {
         let st = json!({"paired": true, "offline": false, "offline_why": "",
                         "last_error": "The lab's server runs a newer MISTER PLIS: update needed"});
         assert_eq!(line(&st), "MISTER PLIS — sync stopped: The lab's server runs a newer MISTER PLIS: update needed");
+    }
+
+    #[test]
+    fn notifications_from_mister_plis() {
+        let v = json!({"items": [{"id": 3, "title": "Back from the lab's server: Toy", "body": "done"}, {"id": 4, "title": "", "body": "x"}]});
+        assert_eq!(notifications(&v), vec![("Back from the lab's server: Toy".to_string(), "done".to_string()),
+                                           ("MISTER PLIS".to_string(), "x".to_string())]);
+        assert!(notifications(&json!({})).is_empty());
     }
 
     #[test]

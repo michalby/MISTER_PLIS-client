@@ -568,16 +568,28 @@ fn follow_server(app: &AppHandle, status: &serde_json::Value) {
 }
 
 /// Every 15 seconds: the status line under the icon (status.rs: what waits, away from the lab's server, changes that
-/// need a look, a sync that stopped), and a notification when jobs that ran on the lab's server have come back.
+/// need a look, a sync that stopped), and the computer's own notifications: what MISTER PLIS has for the person
+/// (`/api/client/notifications`, as they chose on Settings → You), or, from an older MISTER PLIS without it, one when
+/// jobs that ran on the lab's server have come back.
 fn watch_status(app: AppHandle) {
     let mut was_waiting: Option<u64> = None;
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(15));
-        let text = link(&app).and_then(|l| server::api(&l, "GET", "/api/client/status", None).ok());
-        let Some(st) = text else { continue };
+        let Some(l) = link(&app) else { continue };
+        let Some(st) = server::api(&l, "GET", "/api/client/status", None).ok() else { continue };
         follow_server(&app, &st);
+        let feed = match server::api(&l, "GET", "/api/client/notifications", None) {
+            Ok(v) => {
+                for (title, body) in status::notifications(&v) {
+                    let _ = app.notification().builder().title(title).body(body).show();
+                }
+                true
+            }
+            Err((404, _)) => false, // a MISTER PLIS from before 0.42.0
+            Err(_) => true,         // not paired yet, say: nothing to say
+        };
         let waiting_now = st.get("waiting").and_then(|v| v.as_u64()).unwrap_or(0);
-        if let Some(before) = was_waiting {
+        if let (false, Some(before)) = (feed, was_waiting) {
             if waiting_now < before {
                 let n = before - waiting_now;
                 let body = if n == 1 {
