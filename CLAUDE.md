@@ -19,7 +19,7 @@ into `beta`.
 
 - **What this is:** the desktop shell (Tauri 2, Rust) that runs MISTER PLIS on a Mac or Windows computer in its
   client role. **No MISTER PLIS logic lives here**: the sync, the pages and the tools are in
-  [michalby/mister-plis](https://github.com/michalby/mister-plis) (`mister_plis/sync/`, docs/CLIENT_PLAN.md). If a
+  [michalby/mister-plis](https://github.com/michalby/mister-plis) (`mister_plis/sync/`, docs/CLIENT.md). If a
   change needs MISTER PLIS to do something new, it goes there.
 - **The contract with MISTER PLIS** is `SHELL_API` (`src-tauri/src/server.rs`; docs/CLIENT.md in mister-plis): the
   command line it starts (`python -m mister_plis --host 127.0.0.1 --port N`, env `MISTER_PLIS_HOME`,

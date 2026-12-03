@@ -1,6 +1,6 @@
 //! MISTER PLIS on a Mac or Windows computer: this app holds Python, keeps MISTER PLIS's code up to date from GitHub
 //! (stable or beta), runs it on this computer only (`role = "client"`) and shows it in its window. MISTER PLIS itself
-//! syncs with the lab's server; this app only starts, stops and updates it. See README.md and docs/CLIENT_PLAN.md in
+//! syncs with the lab's server; this app only starts, stops and updates it. See README.md, and docs/CLIENT.md in
 //! mister-plis.
 
 mod code;

@@ -14,7 +14,7 @@ browser. This app puts MISTER PLIS **on your own Mac or Windows computer** as we
 
 The app is only the shell: it holds Python, downloads MISTER PLIS's code from GitHub (**stable** or **beta**, chosen
 the first time; once paired, the version the lab's server runs), runs it on your computer and shows it in its window. The sync itself is MISTER PLIS's own
-(`docs/CLIENT_PLAN.md` in mister-plis).
+(`docs/CLIENT.md` in mister-plis).
 
 ![MISTER PLIS in its own window: the lab's tools, synced from the server, and a job that ran on the server](docs/images/window.png)
 
