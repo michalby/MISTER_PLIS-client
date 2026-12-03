@@ -4,15 +4,16 @@
 browser. This app puts MISTER PLIS **on your own Mac or Windows computer** as well:
 
 - the tools run **on your computer, with or without a network** (in the lab, at home, on a train);
-- whenever your computer reaches the lab's server (the lab's Wi-Fi, the university's VPN, Tailscale…), **your jobs
+- whenever your computer reaches the lab's server (the lab's network, or a VPN to it), **your jobs
   are sent to it**: they are in the lab's history, backed up on its NAS, and can be kept in Time Machine; **your jobs
   from the server come to your computer**;
 - tools that need the server (Blender renders) are **set up on your computer and run on the server** when it is
   reached; the results come back by themselves;
-- the lab notebook and the reagents list are on your computer too.
+- the lab notebook, the reagents and the consumables are on your computer too; reagent edits, labels for the lab's
+  printer, additions to Time Machine and feedback made offline wait in a queue and are sent at the next sync.
 
 The app is only the shell: it holds Python, downloads MISTER PLIS's code from GitHub (**stable** or **beta**, chosen
-the first time), runs it on your computer and shows it in its window. The sync itself is MISTER PLIS's own
+the first time; once paired, the version the lab's server runs), runs it on your computer and shows it in its window. The sync itself is MISTER PLIS's own
 (`docs/CLIENT_PLAN.md` in mister-plis).
 
 ![MISTER PLIS in its own window: the lab's tools, synced from the server, and a job that ran on the server](docs/images/window.png)
@@ -54,7 +55,8 @@ Everything is in one folder: `~/Library/Application Support/MISTER PLIS Client/`
 - **Settings:** the lab's settings (tools, folders, people, updates) live on the lab's server and reach the computer at
   each sync; Settings in the window holds only the computer's own (You, Exports & printing).
 - **Closing the window** keeps MISTER PLIS running in the menu bar (Mac) or the tray (Windows), so the sync goes on.
-  **Quit** is in the icon's menu, with *Sync now*, *Check for updates*, the channel, *Start at login* and the logs.
+  **Quit** is in the icon's menu, with *Sync now*, *Check for updates*, the channel, *Start at login*, the logs and a
+  link to the lab's server in the browser.
   The icon's line says what waits for the lab's server (jobs, labels, reagent changes), when the computer is away from
   it (nothing is lost: it is sent later), changes that need a look, and a sync that stopped for another reason.
 - **Only this app's window can use it:** MISTER PLIS listens on 127.0.0.1 only and asks for the secret the app
