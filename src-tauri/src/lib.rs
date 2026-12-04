@@ -157,6 +157,25 @@ fn shell_info(app: AppHandle) -> serde_json::Value {
     })
 }
 
+/// For Settings → You → Updates in the MISTER PLIS pages: the app's version, the channel, the commit running, and
+/// whether the version follows the lab's server (then there is nothing to choose: it comes by itself).
+#[tauri::command]
+fn updates_info(app: AppHandle) -> serde_json::Value {
+    let s = shell(&app);
+    let st = ShellState::load(&s.paths);
+    json!({
+        "app_version": env!("CARGO_PKG_VERSION"), "channel": st.channel, "mode": st.mode.clone().unwrap_or_else(|| "connected".into()),
+        "current": st.current, "follows_server": st.follows_server().is_some(), "busy": *s.busy.lock().unwrap(),
+    })
+}
+
+/// Check for updates from the MISTER PLIS pages: the same as the icon's menu (its dialogs say what was found, and ask
+/// before restarting). Returns at once.
+#[tauri::command]
+fn check_for_updates(app: AppHandle) {
+    std::thread::spawn(move || check_updates(&app, false));
+}
+
 /// The first start's choices: the channel, and the mode (connected to a lab's server, or on its own).
 #[tauri::command]
 fn choose_channel(app: AppHandle, channel: String, mode: Option<String>) -> Result<(), String> {
@@ -783,7 +802,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![shell_info, choose_channel, boot, open_folder])
+        .invoke_handler(tauri::generate_handler![shell_info, choose_channel, boot, open_folder, updates_info, check_for_updates])
         .setup(move |app| {
             build_main(app.handle())?;
             let resources = app.path().resource_dir().unwrap_or_default();

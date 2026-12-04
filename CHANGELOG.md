@@ -1,5 +1,12 @@
 # What changed in the MISTER PLIS app
 
+## 0.7.0 — 2026-12-04
+
+- **Check for updates from MISTER PLIS's own Settings** (Settings → You → Updates, from MISTER PLIS 0.45.0), on its
+  own or with a lab's server: it shows the version running and Stable or Beta, and its button does what the icon's
+  menu does. Until now the icon's menu was the only place to ask for a new version. The MISTER PLIS pages may call
+  only these two commands of the app (`capabilities/pages.json`).
+
 ## 0.6.1 — 2026-12-04
 
 - **Too old to run on its own? The first start's choices come back:** when the version chosen (Stable, for now)

@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pages",
+  "description": "Settings → You → Updates in the MISTER PLIS pages from 127.0.0.1: which version runs, and Check for updates (the same as the icon's menu). Nothing else of the shell.",
+  "windows": [
+    "main"
+  ],
+  "local": false,
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:*"
+    ]
+  },
+  "permissions": [
+    "allow-updates-info",
+    "allow-check-for-updates"
+  ]
+}
