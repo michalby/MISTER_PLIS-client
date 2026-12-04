@@ -49,6 +49,47 @@ applies).
 The installer is `src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\MISTER PLIS_<version>_x64-setup.exe`
 (an install for the current user, no administrator needed). Unsigned: SmartScreen's *More info → Run anyway*.
 
+### The Windows installer built on Linux
+
+Without a Windows computer, the installer can be built on Linux (Ubuntu / Debian; Tauri calls this experimental). It
+uses the MinGW toolchain instead of Microsoft's, so nothing is downloaded from Microsoft. Once:
+
+```bash
+sudo apt-get install -y nsis gcc-mingw-w64-x86-64 libayatana-appindicator3-dev pkg-config
+```
+
+```bash
+rustup target add x86_64-pc-windows-gnu
+```
+
+(`libayatana-appindicator3-dev` is for the Linux side of Tauri's command-line tool, which looks for it because of the
+tray icon.) Then, in this folder, after `npm install`:
+
+```bash
+./scripts/fetch-python.sh windows
+```
+
+MinGW's linker can't make the `cdylib` that `src-tauri/Cargo.toml` asks for (*export ordinal too large*); only the
+`rlib` is needed for the desktop app, so build with that and put the file back afterwards:
+
+```bash
+sed -i 's/crate-type = \[.*\]/crate-type = ["rlib"]/' src-tauri/Cargo.toml
+```
+
+```bash
+npx tauri build --target x86_64-pc-windows-gnu --bundles nsis --config '{"bundle":{"windows":{"webviewInstallMode":{"type":"downloadBootstrapper","silent":true}}}}'
+```
+
+```bash
+git checkout src-tauri/Cargo.toml
+```
+
+The installer is `src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/MISTER PLIS_<version>_x64-setup.exe`.
+It differs from the one built on Windows in two ways: `WebView2Loader.dll` sits next to the app instead of inside it
+(the installer puts it there), and WebView2 is downloaded during the install only if it is missing, instead of
+travelling inside the installer (`--config` above: embedding it needs a download from Microsoft while building).
+WebView2 is part of Windows 10 and 11, so this matters only on a computer without it and without a network.
+
 ## Trying it while developing
 
 ```bash
