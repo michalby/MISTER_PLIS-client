@@ -1,4 +1,5 @@
-// The page this app shows while MISTER PLIS is prepared (src-tauri/src/lib.rs): the channel at the first start, then
+// The page this app shows while MISTER PLIS is prepared (src-tauri/src/lib.rs): the mode and the channel at the first
+// start, then
 // what is happening, or what went wrong. Once MISTER PLIS answers, the window opens its pages instead of this one.
 (function () {
   const { invoke } = window.__TAURI__.core;
@@ -25,13 +26,20 @@
   });
   listen("need-channel", () => show("channel"));
 
-  for (const b of document.querySelectorAll("[data-channel]")) {
-    b.addEventListener("click", async () => {
-      show("work");
-      try { await invoke("choose_channel", { channel: b.dataset.channel }); }
-      catch (err) { show("error"); $("#error-text").textContent = String(err); }
-    });
+  // two groups of choices (data-mode, data-channel), one chosen in each; Start sends both
+  const chosen = (key) => document.querySelector(`[data-${key}][aria-checked="true"]`).dataset[key];
+  for (const key of ["mode", "channel"]) {
+    for (const b of document.querySelectorAll(`[data-${key}]`)) {
+      b.addEventListener("click", () => {
+        for (const o of document.querySelectorAll(`[data-${key}]`)) o.setAttribute("aria-checked", String(o === b));
+      });
+    }
   }
+  $("#start").addEventListener("click", async () => {
+    show("work");
+    try { await invoke("choose_channel", { channel: chosen("channel"), mode: chosen("mode") }); }
+    catch (err) { show("error"); $("#error-text").textContent = String(err); }
+  });
   $("#retry").addEventListener("click", () => { show("work"); $("#steps").replaceChildren(); invoke("boot"); });
   $("#logs").addEventListener("click", () => invoke("open_folder"));
 

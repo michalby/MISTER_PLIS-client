@@ -1,4 +1,5 @@
-//! What the shell remembers (`shell.json`): the channel chosen at setup, the version that runs and the one before.
+//! What the shell remembers (`shell.json`): the channel and the mode chosen at setup, the version that runs and the
+//! one before.
 
 use serde::{Deserialize, Serialize};
 
@@ -8,6 +9,10 @@ use crate::paths::Paths;
 pub struct ShellState {
     /// "stable" or "beta" (the branches of mister-plis); None until chosen at the first start
     pub channel: Option<String>,
+    /// "connected" (synced with the lab's server: `instance/`) or "standalone" (on its own, no lab server:
+    /// `instance-standalone/`); None for an install from before 0.6.0, which is connected
+    #[serde(default)]
+    pub mode: Option<String>,
     /// the commit of MISTER PLIS that runs (a folder in versions/)
     pub current: Option<String>,
     /// the one before, for "Go back"
@@ -33,10 +38,20 @@ pub struct ShellState {
 }
 
 pub const CHANNELS: [&str; 2] = ["stable", "beta"];
+pub const MODES: [&str; 2] = ["connected", "standalone"];
 
 impl ShellState {
-    /// The lab's server's commit, when the app should follow it (known, downloadable, no developer's branch).
+    /// MISTER PLIS on its own, without a lab server.
+    pub fn standalone(&self) -> bool {
+        self.mode.as_deref() == Some("standalone")
+    }
+
+    /// The lab's server's commit, when the app should follow it (connected, known, downloadable, no developer's
+    /// branch). On its own there is no server: the version follows the channel.
     pub fn follows_server(&self) -> Option<String> {
+        if self.standalone() {
+            return None;
+        }
         self.server_commit
             .clone()
             .filter(|c| crate::code::is_commit(c) && self.unavailable.as_deref() != Some(c) && !crate::code::branch_chosen())

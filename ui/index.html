@@ -15,18 +15,31 @@
   <h1>MISTER PLIS</h1>
 
   <section id="channel" hidden>
-    <p>MISTER PLIS runs on this computer, with or without a network, and syncs with your lab's server whenever it can
-      reach it. Which versions should it use?</p>
-    <div class="choices">
-      <button type="button" data-channel="stable" class="choice">
+    <p>MISTER PLIS runs on this computer, with or without a network. Two choices first.</p>
+    <h2>How will you use it?</h2>
+    <div class="choices" role="radiogroup" aria-label="How will you use it?">
+      <button type="button" role="radio" data-mode="connected" class="choice" aria-checked="true">
+        <strong>With a lab's server</strong><span>It syncs with your lab's MISTER PLIS server whenever it can reach it.
+          You sign in to the server next.</span>
+      </button>
+      <button type="button" role="radio" data-mode="standalone" class="choice" aria-checked="false">
+        <strong>On its own</strong><span>No lab server and no sign-in. The reagents and consumables can sync with
+          GitHub: set it up in MISTER PLIS's Settings.</span>
+      </button>
+    </div>
+    <h2>Which versions?</h2>
+    <div class="choices" role="radiogroup" aria-label="Which versions?">
+      <button type="button" role="radio" data-channel="stable" class="choice" aria-checked="true">
         <strong>Stable</strong><span>Tested versions, used by the labs. Choose this one.</span>
       </button>
-      <button type="button" data-channel="beta" class="choice">
+      <button type="button" role="radio" data-channel="beta" class="choice" aria-checked="false">
         <strong>Beta</strong><span>The newest versions, before they are tested for long. For those who help test.</span>
       </button>
     </div>
+    <div class="row"><button type="button" id="start">Start</button></div>
     <p class="muted">The first start downloads MISTER PLIS (about 150 MB with its packages), so it needs the internet
-      once. You can change the choice later in the menu of the MISTER PLIS icon.</p>
+      once. You can change both choices later in the menu of the MISTER PLIS icon. Each way of using it keeps its own
+      data: nothing is lost when you switch.</p>
   </section>
 
   <section id="work">

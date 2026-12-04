@@ -24,7 +24,8 @@ into `beta`.
 - **The contract with MISTER PLIS** is `SHELL_API` (`src-tauri/src/server.rs`; docs/CLIENT.md in mister-plis): the
   command line it starts (`python -m mister_plis --host 127.0.0.1 --port N`, env `MISTER_PLIS_HOME`,
   `MISTER_PLIS_ROLE=client`, `MISTER_PLIS_LAUNCH_SECRET`), `/api/version` when ready, `/api/client/status`,
-  `/api/client/sync`, `/api/client/quit`, the `X-MP-Launch` header and the `?launch=` address. Change both sides
+  `/api/client/sync`, `/api/client/quit`, the `X-MP-Launch` header and the `?launch=` address. On its own (standalone mode)
+  the same, with `MISTER_PLIS_ROLE=standalone` in `instance-standalone/`; it needs `"standalone"` in `/api/version`'s `roles`. Change both sides
   together, and raise `SHELL_API` when an older MISTER PLIS couldn't follow.
 - **Fully contained, on Windows too:** no Docker, no git, no system Python. Python comes from
   `scripts/fetch-python.*` (pinned checksums); packages from MISTER PLIS's `requirements.lock` with `--require-hashes`.

@@ -1,7 +1,8 @@
 # Installing MISTER PLIS on your computer
 
 *For everyone in the lab. Ask whoever runs the lab's MISTER PLIS server for the installer, the server's address, and
-your account (your name and password on the server).*
+your account (your name and password on the server). Without a lab server, MISTER PLIS can run on its own: see
+"The first start".*
 
 ## 1. Install
 
@@ -24,10 +25,13 @@ your account (your name and password on the server).*
 
 ## 2. The first start
 
-1. Choose **Stable** (recommended) or **Beta** (newer, for those who help test).
-2. The app downloads MISTER PLIS and its packages (about 150 MB, a few minutes). This needs the internet once; after
+1. Choose how you will use it: **With a lab's server** (it syncs with the lab's server; you sign in to it next) or
+   **On its own** (no lab server, no sign-in; the reagents and consumables can sync with GitHub, set up in MISTER
+   PLIS's **Settings**).
+2. Choose **Stable** (recommended) or **Beta** (newer, for those who help test), then **Start**.
+3. The app downloads MISTER PLIS and its packages (about 150 MB, a few minutes). This needs the internet once; after
    that MISTER PLIS starts without any network.
-3. MISTER PLIS opens on its **Lab server** page (until it is connected, nothing else is there). On the lab's network
+4. On its own, MISTER PLIS opens at once: that's all. With a lab's server, MISTER PLIS opens on its **Lab server** page (until it is connected, nothing else is there). On the lab's network
    the lab's server is found by itself and its address filled in; elsewhere (over a VPN, say) type the address you
    were given (e.g. `192.168.1.20:8000`). Type your name and password, check the name for this computer (your
    computer's own, filled in), then **Connect**.
@@ -49,9 +53,15 @@ computer reaches it.
 - **Settings** here holds only this computer's own (You, Exports & printing); the lab's settings are on its server.
 - **Closing the window** keeps MISTER PLIS running (and syncing) in the menu bar / tray. Its icon's menu: *Open
   MISTER PLIS*, *Open the lab's server in the browser*, *Sync now*, *Check for updates*, *Stable / Beta* (greyed out once connected: the computer then runs the lab
-  server's version), *Start at login*, *Quit*. Its line says what still waits to be sent.
+  server's version), *Use on its own…* / *Use with a lab's server…*, *Start at login*, *Quit*. Its line says what still waits to be sent.
+
+- **Switching the mode** (the icon's menu, after a question): MISTER PLIS restarts in the other mode. Each mode keeps
+  its own data, so nothing is lost; what you made in one mode waits there until you switch back.
 
 ## 4. When something is wrong
+
+- **"This version of MISTER PLIS can't run on its own yet"**: the version you have is older than the standalone mode.
+  In the icon's menu choose *Beta versions*, or wait for the next Stable version, or *Use with a lab's server…*.
 
 - **"Away from the lab's server"** (older versions: *"The lab's server can't be reached"*): your computer isn't on a network that reaches the server (the lab's network,
   or the VPN your lab uses). Nothing is lost: everything waits and is sent later.
@@ -59,9 +69,11 @@ computer reaches it.
   can run. Ask for the newest installer and install it over the old app; nothing is lost, and meanwhile the computer
   keeps the version it had.
 - **MISTER PLIS doesn't start**: the icon's menu → **Show the log files**, and send `client-app.log`,
-  `client-app-shell.log` and `client-install.log` to whoever runs the server.
+  `client-app-shell.log` and `client-install.log` to whoever runs the server (on its own, they are in
+  `instance-standalone/logs/`).
 - **A new computer, or a lost one:** on the server's pages, **Settings → People → Devices** lists your computers;
   remove the lost one there. On a new computer, install and connect as above: your jobs come back from the server.
 - **Removing the app:** delete it (Mac: from Applications; Windows: *Settings → Apps*), then the folder
   `~/Library/Application Support/MISTER PLIS Client` (Mac) or `%LOCALAPPDATA%\MISTER PLIS Client` (Windows). Jobs not
-  yet sent to the server are in that folder: sync first.
+  yet sent to the server are in that folder: sync first. On its own, everything you made is in its
+  `instance-standalone/` folder.

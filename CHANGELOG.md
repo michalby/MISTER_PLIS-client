@@ -1,5 +1,18 @@
 # What changed in the MISTER PLIS app
 
+## 0.6.0 — 2026-12-04
+
+- **MISTER PLIS on its own:** the first start asks the mode as well as Stable / Beta: **with a lab's server** (as
+  before: it syncs with the server, you sign in to it) or **on its own** (no lab server, no sign-in; the reagents and
+  consumables sync with GitHub, set up in MISTER PLIS's Settings). An app already in use stays with its lab's server
+  and isn't asked again.
+- **Each mode has its own folder** (`instance/`, `instance-standalone/`): the icon's menu switches (*Use on its own…*
+  / *Use with a lab's server…*, after a question), and nothing is lost. On its own the version follows the channel,
+  the icon's line is about GitHub ("everything is on GitHub", "3 changes wait for GitHub"…), and there is no link to
+  a lab's server.
+- A MISTER PLIS too old to run on its own says so, instead of opening: choose Beta, wait for the next Stable, or use
+  it with a lab's server.
+
 ## 0.5.1 — 2026-12-04
 
 - **PDFs open again, and Excel / CSV files are saved:** the window had no way to open a new one or to save a file, so

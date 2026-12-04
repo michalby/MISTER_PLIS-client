@@ -18,6 +18,8 @@ p { color: var(--ink-2); }
           background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 .choice:hover, .choice:focus-visible { border-color: var(--accent); outline: none; }
 .choice span { color: var(--ink-2); font-size: 13.5px; }
+.choice[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+h2 { font-size: 14px; text-align: left; margin: 18px 0 0; }
 .spinner { width: 28px; height: 28px; margin: 8px auto; border-radius: 50%; border: 3px solid var(--line);
            border-top-color: var(--accent); animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -26,6 +28,6 @@ ol { text-align: left; color: var(--ink-2); font-size: 13px; max-height: 160px; 
 pre { text-align: left; white-space: pre-wrap; font-size: 12px; background: var(--page); padding: 12px; border-radius: 10px;
       max-height: 260px; overflow: auto; }
 .row { display: flex; gap: 8px; justify-content: center; }
-button#retry, button.ghost { padding: 9px 18px; border-radius: 999px; border: 1px solid var(--accent); font: inherit;
+button#retry, button#start, button.ghost { padding: 9px 18px; border-radius: 999px; border: 1px solid var(--accent); font: inherit;
                              cursor: pointer; background: var(--accent); color: #fff; }
 button.ghost { background: transparent; color: var(--accent); }

@@ -1,4 +1,4 @@
-//! MISTER PLIS itself, on this computer (`role = "client"`): started on 127.0.0.1 at a free port with a one-off launch
+//! MISTER PLIS itself, on this computer (`role = "client"`, or `"standalone"` on its own): started on 127.0.0.1 at a free port with a one-off launch
 //! secret, so that only this app's window (and the app itself, by a header) can use it. The contract with MISTER PLIS
 //! is SHELL_API (docs/CLIENT.md in mister-plis).
 
@@ -50,14 +50,19 @@ fn free_port() -> Result<u16, String> {
     Ok(l.local_addr().map_err(|e| e.to_string())?.port())
 }
 
-/// MISTER PLIS's config.toml for a client, written once: the rest comes from the lab's server.
+/// MISTER PLIS's config.toml in the mode's instance folder, written once: connected, the rest comes from the lab's
+/// server; on its own, from MISTER PLIS's Settings.
 pub fn ensure_config(paths: &Paths) -> Result<(), String> {
     let inst = paths.instance();
     fs::create_dir_all(inst.join("logs")).map_err(|e| e.to_string())?;
     let cfg = inst.join("config.toml");
     if !cfg.exists() {
-        fs::write(&cfg, "# MISTER PLIS on this computer, synced with the lab's server (written by the client app)\nrole = \"client\"\n")
-            .map_err(|e| e.to_string())?;
+        let text = if paths.standalone() {
+            "# MISTER PLIS on this computer, on its own: no lab server (written by the client app)\nrole = \"standalone\"\n"
+        } else {
+            "# MISTER PLIS on this computer, synced with the lab's server (written by the client app)\nrole = \"client\"\n"
+        };
+        fs::write(&cfg, text).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -82,7 +87,7 @@ pub fn start(paths: &Paths, commit: &str) -> Result<Running, String> {
         .arg(port.to_string())
         .current_dir(paths.version(commit).join("code"))
         .env("MISTER_PLIS_HOME", paths.instance())
-        .env("MISTER_PLIS_ROLE", "client")
+        .env("MISTER_PLIS_ROLE", paths.role())
         .env("MISTER_PLIS_LAUNCH_SECRET", &secret)
         .env("MISTER_PLIS_SHELL_API", SHELL_API.to_string())
         .env("MISTER_PLIS_COMMIT", commit) // no git here: the app says which commit it runs
@@ -131,6 +136,15 @@ pub fn supports_this_app(version: &Value) -> bool {
         Some(list) => list.iter().any(|v| v.as_u64() == Some(u64::from(SHELL_API))),
         None => true,
     }
+}
+
+/// Whether the MISTER PLIS that answered `/api/version` can run on its own: its `roles` name "standalone". An older
+/// one (no `roles`) can't.
+pub fn supports_standalone(version: &Value) -> bool {
+    version
+        .get("roles")
+        .and_then(Value::as_array)
+        .is_some_and(|list| list.iter().any(|r| r.as_str() == Some("standalone")))
 }
 
 /// Wait until MISTER PLIS answers (or has stopped: then the end of its log says why); its `/api/version`.
@@ -202,5 +216,12 @@ mod tests {
         assert!(supports_this_app(&json!({"shell_api": [1, 2]})));
         assert!(!supports_this_app(&json!({"shell_api": [2]})));
         assert!(supports_this_app(&Value::Null));
+    }
+
+    #[test]
+    fn standalone_role() {
+        assert!(supports_standalone(&json!({"roles": ["server", "client", "standalone"]})));
+        assert!(!supports_standalone(&json!({"roles": ["server", "client"]})));
+        assert!(!supports_standalone(&json!({"version": "0.40.0"})));
     }
 }

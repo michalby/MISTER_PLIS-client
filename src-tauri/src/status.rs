@@ -1,5 +1,7 @@
 //! The line under the tray icon, from MISTER PLIS's `/api/client/status` (docs/CLIENT.md in mister-plis). Fields
-//! an older MISTER PLIS doesn't send yet (`queued`, `offline`, `offline_why`, `conflicts`) are read as absent.
+//! an older MISTER PLIS doesn't send yet (`queued`, `offline`, `offline_why`, `conflicts`) are read as absent. On its
+//! own (`"role": "standalone"`) there is no lab server: the line is about the reagents' and consumables' sync with
+//! GitHub.
 
 use serde_json::Value;
 
@@ -30,6 +32,9 @@ pub fn offline(st: &Value) -> bool {
 /// "MISTER PLIS — 3 waiting to be sent", "… — away from the lab's server; everything is kept and sent later",
 /// "… — 2 changes need a look", "… — sync stopped: <why>" (an error that isn't the network, e.g. an update needed).
 pub fn line(st: &Value) -> String {
+    if text(st, "role") == "standalone" {
+        return standalone_line(st);
+    }
     let mut line = String::from("MISTER PLIS");
     if !st.get("paired").and_then(Value::as_bool).unwrap_or(false) {
         line.push_str(" — not connected to a lab server");
@@ -50,10 +55,7 @@ pub fn line(st: &Value) -> String {
         });
     } else {
         if !error.is_empty() {
-            let first = error.lines().next().unwrap_or("");
-            let short: String = first.chars().take(80).collect();
-            let more = if short.chars().count() < first.chars().count() { "…" } else { "" };
-            parts.push(format!("sync stopped: {short}{more}"));
+            parts.push(format!("sync stopped: {}", first_line(error)));
         }
         if n > 0 {
             parts.push(format!("{n} waiting to be sent"));
@@ -65,6 +67,42 @@ pub fn line(st: &Value) -> String {
     line.push_str(" — ");
     line.push_str(&parts.join("; "));
     line
+}
+
+fn first_line(error: &str) -> String {
+    let first = error.lines().next().unwrap_or("");
+    let short: String = first.chars().take(80).collect();
+    let more = if short.chars().count() < first.chars().count() { "…" } else { "" };
+    format!("{short}{more}")
+}
+
+/// On its own: "MISTER PLIS — everything is on GitHub", "… — 3 changes wait for GitHub", "… — GitHub can't be
+/// reached: <why>", "… — sync with GitHub stopped: <why>"; only "… — standalone" while GitHub isn't set up (no
+/// sync yet, no error).
+fn standalone_line(st: &Value) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    let conflicts = count(st, "conflicts").unwrap_or(0);
+    if conflicts > 0 {
+        parts.push(if conflicts == 1 { "1 change needs a look".into() } else { format!("{conflicts} changes need a look") });
+    }
+    let n = waiting(st);
+    let error = text(st, "last_error");
+    let never = st.get("last_sync").filter(|v| !v.is_null()).is_none();
+    if offline(st) {
+        let why = text(st, "offline_why");
+        parts.push(if why.is_empty() { "GitHub can't be reached".into() } else { format!("GitHub can't be reached: {}", first_line(why)) });
+    } else if !error.is_empty() {
+        parts.push(format!("sync with GitHub stopped: {}", first_line(error)));
+    } else if never && parts.is_empty() {
+        return "MISTER PLIS — standalone".into();
+    }
+    if n > 0 {
+        parts.push(if n == 1 { "1 change waits for GitHub".into() } else { format!("{n} changes wait for GitHub") });
+    }
+    if parts.is_empty() {
+        parts.push("everything is on GitHub".into());
+    }
+    format!("MISTER PLIS — {}", parts.join("; "))
 }
 
 /// The notifications MISTER PLIS gives the app (`/api/client/notifications`, from 0.42.0): (title, text) for each,
@@ -138,5 +176,24 @@ mod tests {
     fn conflicts_first() {
         let st = json!({"paired": true, "queued": 1, "conflicts": 2, "last_error": "", "offline": false});
         assert_eq!(line(&st), "MISTER PLIS — 2 changes need a look; 1 waiting to be sent");
+    }
+
+    #[test]
+    fn standalone_is_about_github() {
+        let base = json!({"role": "standalone", "paired": false, "last_sync": 1793900000, "last_error": "", "offline": false,
+                          "offline_why": "", "queued": 0, "waiting": 0, "labels": 0, "conflicts": 0});
+        assert_eq!(line(&base), "MISTER PLIS — everything is on GitHub");
+        let mut st = base.clone();
+        st["queued"] = json!(3);
+        assert_eq!(line(&st), "MISTER PLIS — 3 changes wait for GitHub");
+        st["offline"] = json!(true);
+        st["offline_why"] = json!("timed out");
+        assert_eq!(line(&st), "MISTER PLIS — GitHub can't be reached: timed out; 3 changes wait for GitHub");
+        let mut st = base.clone();
+        st["last_error"] = json!("the token was refused");
+        assert_eq!(line(&st), "MISTER PLIS — sync with GitHub stopped: the token was refused");
+        let mut st = base.clone();
+        st["last_sync"] = json!(null);
+        assert_eq!(line(&st), "MISTER PLIS — standalone");
     }
 }

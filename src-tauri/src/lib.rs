@@ -1,7 +1,7 @@
 //! MISTER PLIS on a Mac or Windows computer: this app holds Python, keeps MISTER PLIS's code up to date from GitHub
-//! (stable or beta), runs it on this computer only (`role = "client"`) and shows it in its window. MISTER PLIS itself
-//! syncs with the lab's server; this app only starts, stops and updates it. See README.md, and docs/CLIENT.md in
-//! mister-plis.
+//! (stable or beta), runs it on this computer only and shows it in its window: connected to the lab's server
+//! (`role = "client"`, in `instance/`) or on its own (`role = "standalone"`, in `instance-standalone/`). MISTER PLIS
+//! itself syncs; this app only starts, stops and updates it. See README.md, and docs/CLIENT.md in mister-plis.
 
 mod code;
 mod paths;
@@ -27,7 +27,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use paths::Paths;
 use server::Running;
-use state::{ShellState, CHANNELS};
+use state::{ShellState, CHANNELS, MODES};
 
 const READY_FIRST: Duration = Duration::from_secs(180); // the first start of a version compiles its Python files
 const READY: Duration = Duration::from_secs(90);
@@ -36,6 +36,10 @@ const READY: Duration = Duration::from_secs(90);
 const NEEDS_NEWER_APP: &str = "This version of MISTER PLIS needs a newer MISTER PLIS app. Ask whoever runs the lab's \
 server for the newest installer and install it over this one: nothing on this computer is lost. Until then this \
 computer keeps the version it had.";
+
+/// Said when the mode is standalone and the version's /api/version has no "standalone" among its `roles`.
+const NO_STANDALONE: &str = "This version of MISTER PLIS can't run on its own yet. Choose Beta, or wait for the next \
+Stable version, or use it connected to a lab's server: both are in the menu of the MISTER PLIS icon.";
 
 struct Shell {
     paths: Paths,
@@ -146,20 +150,28 @@ fn shell_info(app: AppHandle) -> serde_json::Value {
     let s = shell(&app);
     let st = ShellState::load(&s.paths);
     json!({
-        "channel": st.channel, "current": st.current, "version": env!("CARGO_PKG_VERSION"),
+        "channel": st.channel, "mode": st.mode, "current": st.current, "version": env!("CARGO_PKG_VERSION"),
         "repo": code::repo(), "folder": s.paths.root.display().to_string(),
     })
 }
 
+/// The first start's choices: the channel, and the mode (connected to a lab's server, or on its own).
 #[tauri::command]
-fn choose_channel(app: AppHandle, channel: String) -> Result<(), String> {
+fn choose_channel(app: AppHandle, channel: String, mode: Option<String>) -> Result<(), String> {
     if !CHANNELS.contains(&channel.as_str()) {
         return Err("Choose stable or beta.".into());
+    }
+    let mode = mode.unwrap_or_else(|| "connected".into());
+    if !MODES.contains(&mode.as_str()) {
+        return Err("Choose with a lab's server or on its own.".into());
     }
     let s = shell(&app);
     let mut st = ShellState::load(&s.paths);
     st.channel = Some(channel);
+    st.mode = Some(mode);
     st.save(&s.paths)?;
+    s.paths.set_standalone(st.standalone());
+    refresh_menu(&app);
     boot(app);
     Ok(())
 }
@@ -282,6 +294,7 @@ fn start_current(app: &AppHandle, st: &mut ShellState, just_switched: bool) -> R
             code::prune(&s.paths, &keep);
             return Ok(());
         }
+        Err(Launch::NoStandalone) => return Err(NO_STANDALONE.into()), // the one before is older still
         Err(e) => e,
     };
     let too_new = matches!(e, Launch::NeedsNewerApp);
@@ -311,6 +324,8 @@ enum Launch {
     Failed(String),
     /// it started, but its /api/version `shell_api` doesn't name this app's SHELL_API
     NeedsNewerApp,
+    /// on its own, but its /api/version `roles` don't name "standalone" (too old: not the app's fault)
+    NoStandalone,
 }
 
 impl Launch {
@@ -318,6 +333,7 @@ impl Launch {
         match self {
             Launch::Failed(e) => e.clone(),
             Launch::NeedsNewerApp => NEEDS_NEWER_APP.into(),
+            Launch::NoStandalone => NO_STANDALONE.into(),
         }
     }
 }
@@ -338,6 +354,11 @@ fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), Launch
             note(app, &format!("MISTER PLIS {} doesn't support this app's SHELL_API {}", &commit[..7.min(commit.len())], server::SHELL_API));
             let _ = server::stop(r, true);
             return Err(Launch::NeedsNewerApp);
+        }
+        Ok(version) if s.paths.standalone() && !server::supports_standalone(&version) => {
+            note(app, &format!("MISTER PLIS {} can't run on its own (no \"standalone\" in its roles)", &commit[..7.min(commit.len())]));
+            let _ = server::stop(r, true);
+            return Err(Launch::NoStandalone);
         }
         Ok(_) => {}
     }
@@ -432,14 +453,7 @@ fn check_updates(app: &AppHandle, quiet: bool) {
     // busy until it runs again: the setup page shown meanwhile asks to start MISTER PLIS too (boot), and must not start
     // a second one on the same folder
     *s.busy.lock().unwrap() = true;
-    show_main(app);
-    if let Some(w) = app.get_webview_window("main") {
-        // back to the setup page while MISTER PLIS restarts (the app's own pages: tauri://localhost, on Windows
-        // http://tauri.localhost; Tauri's dev server under `tauri dev`)
-        let own = if cfg!(windows) { "http://tauri.localhost/index.html" } else { "tauri://localhost/index.html" };
-        let page = shell(app).own_page.clone().unwrap_or_else(|| own.parse().unwrap());
-        let _ = w.navigate(page);
-    }
+    show_setup_page(app);
     let app2 = app.clone();
     std::thread::spawn(move || {
         let r = install_and_switch(&app2, &mut st, &target).and_then(|switched| start_current(&app2, &mut st, switched));
@@ -448,6 +462,17 @@ fn check_updates(app: &AppHandle, quiet: bool) {
             fail(&app2, &e);
         }
     });
+}
+
+/// Back to the app's own setup page while MISTER PLIS restarts (the app's own pages: tauri://localhost, on Windows
+/// http://tauri.localhost; Tauri's dev server under `tauri dev`).
+fn show_setup_page(app: &AppHandle) {
+    show_main(app);
+    if let Some(w) = app.get_webview_window("main") {
+        let own = if cfg!(windows) { "http://tauri.localhost/index.html" } else { "tauri://localhost/index.html" };
+        let page = shell(app).own_page.clone().unwrap_or_else(|| own.parse().unwrap());
+        let _ = w.navigate(page);
+    }
 }
 
 /// Find the version to run and install it in the background. Ok(None): nothing new (or offered already, when quiet).
@@ -507,10 +532,65 @@ fn set_channel(app: &AppHandle, channel: &str) {
     std::thread::spawn(move || check_updates(&app2, false));
 }
 
+/// Connected ⇄ on its own, after asking: each mode has its own instance folder, so nothing is lost and the other
+/// mode's data waits as it was. MISTER PLIS stops (asking first when a job runs) and starts again in the other mode.
+fn switch_mode(app: &AppHandle) {
+    let s = shell(app);
+    let to_standalone = !ShellState::load(&s.paths).standalone();
+    let question = if to_standalone {
+        "Use MISTER PLIS on its own, without a lab server?\n\nOn its own it has its own data: no jobs from the lab's \
+         server, no sign-in. The reagents and consumables can sync with GitHub (MISTER PLIS → Settings).\n\nNothing \
+         is lost: what is here now waits, as it is, until you use it with the lab's server again."
+    } else {
+        "Use MISTER PLIS with a lab's server?\n\nConnected, it has its own data, synced with the lab's server (you \
+         sign in to it if you haven't yet).\n\nNothing is lost: what you made on its own waits, as it is, until you \
+         use it on its own again."
+    };
+    let ok = app
+        .dialog()
+        .message(question)
+        .title("MISTER PLIS")
+        .buttons(MessageDialogButtons::OkCancelCustom("Switch".into(), "Cancel".into()))
+        .blocking_show();
+    if !ok {
+        return;
+    }
+    {
+        let mut busy = s.busy.lock().unwrap();
+        if *busy {
+            drop(busy);
+            app.dialog().message("MISTER PLIS is being installed or started; try again in a moment.").title("MISTER PLIS").blocking_show();
+            return;
+        }
+        *busy = true; // the setup page shown meanwhile must not start MISTER PLIS in the mode it is leaving
+    }
+    if !stop_app(app, "Switch") {
+        *s.busy.lock().unwrap() = false;
+        return;
+    }
+    let mut st = ShellState::load(&s.paths);
+    st.mode = Some(if to_standalone { "standalone" } else { "connected" }.into());
+    let saved = st.save(&s.paths);
+    s.paths.set_standalone(st.standalone());
+    note(app, if to_standalone { "Switched to MISTER PLIS on its own" } else { "Switched to MISTER PLIS with a lab's server" });
+    refresh_menu(app);
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some("MISTER PLIS"));
+    }
+    show_setup_page(app);
+    *s.busy.lock().unwrap() = false;
+    if let Err(e) = saved {
+        fail(app, &e);
+        return;
+    }
+    boot(app.clone());
+}
+
 // ---- the menu bar / tray icon --------------------------------------------------------------------------------------
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let st = ShellState::load(&shell(app).paths);
+    let standalone = st.standalone();
     // while paired, the version is the lab's server's: the channel has no effect then, so it can't be chosen
     let follows = st.follows_server().is_some();
     let channel = st.channel.unwrap_or_default();
@@ -523,15 +603,21 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let stable = CheckMenuItem::with_id(app, "ch-stable", "Stable versions", !follows, channel == "stable", None::<&str>)?;
     let beta = CheckMenuItem::with_id(app, "ch-beta", "Beta versions (testing)", !follows, channel == "beta", None::<&str>)?;
     let follow_note = MenuItem::with_id(app, "follows", "Versions follow the lab's server", false, None::<&str>)?;
+    let mode_text = if standalone { "Use with a lab's server…" } else { "Use on its own…" };
+    let mode = MenuItem::with_id(app, "mode", mode_text, true, None::<&str>)?;
     let login = CheckMenuItem::with_id(app, "login", "Start at login", true, login, None::<&str>)?;
     let logs = MenuItem::with_id(app, "logs", "Show the log files", true, None::<&str>)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit MISTER PLIS", true, None::<&str>)?;
-    let mut items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![&open, &sync, &server, &sep1, &updates];
+    let mut items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![&open, &sync];
+    if !standalone {
+        items.push(&server); // on its own there is no lab server to open
+    }
+    items.extend([&sep1 as &dyn tauri::menu::IsMenuItem<tauri::Wry>, &updates]);
     if follows {
         items.push(&follow_note);
     }
-    items.extend([&stable as &dyn tauri::menu::IsMenuItem<tauri::Wry>, &beta, &login, &logs, &sep2, &quit]);
+    items.extend([&stable as &dyn tauri::menu::IsMenuItem<tauri::Wry>, &beta, &mode, &login, &logs, &sep2, &quit]);
     Menu::with_items(app, &items)
 }
 
@@ -570,6 +656,9 @@ fn on_menu(app: &AppHandle, id: &str) {
         "updates" => {
             std::thread::spawn(move || check_updates(&app, false));
         }
+        "mode" => {
+            std::thread::spawn(move || switch_mode(&app));
+        }
         "ch-stable" => set_channel(&app, "stable"),
         "ch-beta" => set_channel(&app, "beta"),
         "login" => {
@@ -592,6 +681,9 @@ fn on_menu(app: &AppHandle, id: &str) {
 /// Remember which commit the lab's server runs (MISTER PLIS hears it at each sync), and bring it when it is new.
 fn follow_server(app: &AppHandle, status: &serde_json::Value) {
     let s = shell(app);
+    if s.paths.standalone() {
+        return; // no lab server; its commit, remembered from before, waits for the connected mode
+    }
     let paired = status.get("paired").and_then(|v| v.as_bool()).unwrap_or(false);
     let commit = status
         .get("server_commit")
@@ -663,6 +755,7 @@ fn watch_status(app: AppHandle) {
 
 pub fn run() {
     let paths = Paths::new().expect("a folder for MISTER PLIS");
+    paths.set_standalone(ShellState::load(&paths).standalone());
     let hidden = std::env::args().any(|a| a == "--hidden"); // started at login: only the icon
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
