@@ -18,7 +18,8 @@ use std::time::Duration;
 use serde_json::json;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+use tauri::webview::{DownloadEvent, NewWindowResponse};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, Url, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
@@ -85,6 +86,56 @@ fn show_main(app: &AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+    }
+}
+
+// ---- the window -----------------------------------------------------------------------------------------------------
+
+/// The main window, built here rather than from tauri.conf.json ("create": false) so it can open new windows and save
+/// files: a webview with no handler for them drops both, so a PDF (opened in a new tab, target="_blank") and an Excel
+/// or CSV file (a download) never appeared.
+fn build_main(app: &AppHandle) -> tauri::Result<()> {
+    let conf = app.config().app.windows.iter().find(|w| w.label == "main").cloned().expect("the main window's setup");
+    let opener = app.clone();
+    let revealer = app.clone();
+    let saving: std::sync::Arc<Mutex<Option<PathBuf>>> = Default::default();
+    WebviewWindowBuilder::from_config(app, &conf)?
+        // MISTER PLIS's own pages (a PDF, a printout) open in a window of their own, as a new tab would in a browser;
+        // an address elsewhere (GitHub, a producer's page) opens in the computer's browser
+        .on_new_window(move |url, _| {
+            if is_outside(&url) {
+                let _ = opener.opener().open_url(url.as_str(), None::<&str>);
+                NewWindowResponse::Deny
+            } else {
+                NewWindowResponse::Allow
+            }
+        })
+        // a file to download goes to Downloads (a number added rather than one overwritten) and is shown there
+        .on_download(move |_, event| {
+            match event {
+                DownloadEvent::Requested { destination, .. } => {
+                    *saving.lock().unwrap() = Some(destination.clone());
+                }
+                DownloadEvent::Finished { path, success, .. } => {
+                    let path = path.or_else(|| saving.lock().unwrap().take()); // a Mac doesn't say where it went
+                    if let (true, Some(p)) = (success, path) {
+                        let _ = revealer.opener().reveal_item_in_dir(p);
+                    }
+                }
+                _ => {}
+            }
+            true
+        })
+        .build()?;
+    Ok(())
+}
+
+/// An address that isn't MISTER PLIS on this computer (127.0.0.1) nor the page's own (about:blank, blob:, data:).
+fn is_outside(url: &Url) -> bool {
+    match url.scheme() {
+        "http" | "https" => !matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]")),
+        "about" | "blob" | "data" => false,
+        _ => true, // mailto: and the like: the computer's own program
     }
 }
 
@@ -621,6 +672,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![shell_info, choose_channel, boot, open_folder])
         .setup(move |app| {
+            build_main(app.handle())?;
             let resources = app.path().resource_dir().unwrap_or_default();
             let own_page = app.get_webview_window("main").and_then(|w| w.url().ok());
             app.manage(Shell { paths: paths.clone(), resources, running: Mutex::new(None), busy: Mutex::new(false), offered: Mutex::new(None), own_page });

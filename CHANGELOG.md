@@ -1,5 +1,11 @@
 # What changed in the MISTER PLIS app
 
+## 0.5.1 — 2026-12-04
+
+- **PDFs open again, and Excel / CSV files are saved:** the window had no way to open a new one or to save a file, so
+  the printed reagent list (and every other PDF) did nothing, and an exported list never arrived. A PDF now opens in a
+  window of its own; a file goes to Downloads and is shown there; a link to another site opens in the browser.
+
 ## 0.5.0 — 2026-12-03
 
 - **Notifications you choose:** the app shows what MISTER PLIS has for you as the computer's own notifications (macOS,
