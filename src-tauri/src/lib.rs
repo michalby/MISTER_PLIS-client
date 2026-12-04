@@ -45,6 +45,8 @@ struct Shell {
     paths: Paths,
     resources: PathBuf,
     running: Mutex<Option<Running>>,
+    /// the process id of a MISTER PLIS started but not answering yet: Quit stops it too
+    starting: Mutex<Option<u32>>,
     /// installing or starting a version (one at a time)
     busy: Mutex<bool>,
     /// the version already offered without being asked (once each, not at every status check)
@@ -181,8 +183,14 @@ fn boot(app: AppHandle) {
     std::thread::spawn(move || {
         let r = start_flow(&app);
         refresh_menu(&app); // whether it follows the lab's server may have changed (a server commit not on GitHub)
-        if let Err(e) = r {
-            fail(&app, &e);
+        match r {
+            Err(e) if e == NO_STANDALONE => {
+                // too old to run on its own: the first start's choices again, rather than only "Try again"
+                note(&app, &e);
+                let _ = app.emit("need-channel", json!({ "text": e }));
+            }
+            Err(e) => fail(&app, &e),
+            Ok(()) => {}
         }
     });
 }
@@ -345,7 +353,10 @@ fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), Launch
     }
     let began = std::time::Instant::now();
     let mut r = server::start(&s.paths, commit).map_err(Launch::Failed)?;
-    match server::wait_ready(&mut r, &s.paths, timeout) {
+    *s.starting.lock().unwrap() = Some(r.child.id());
+    let ready = server::wait_ready(&mut r, &s.paths, timeout);
+    *s.starting.lock().unwrap() = None;
+    match ready {
         Err(e) => {
             server::kill(&mut r);
             return Err(Launch::Failed(e));
@@ -376,9 +387,18 @@ fn launch(app: &AppHandle, commit: &str, timeout: Duration) -> Result<(), Launch
     Ok(())
 }
 
+/// Stop a MISTER PLIS that was started but hasn't answered yet (the app quits meanwhile).
+fn stop_starting(app: &AppHandle) {
+    if let Some(pid) = shell(app).starting.lock().unwrap().take() {
+        note(app, "Stopping the MISTER PLIS that was still starting");
+        server::kill_pid(pid);
+    }
+}
+
 /// Stop MISTER PLIS (asking first when a job still runs); false when the person chose to wait.
 fn stop_app(app: &AppHandle, why: &str) -> bool {
     let s = shell(app);
+    stop_starting(app);
     let Some(r) = s.running.lock().unwrap().take() else { return true };
     let began = std::time::Instant::now();
     match server::stop(r, false) {
@@ -768,7 +788,7 @@ pub fn run() {
             build_main(app.handle())?;
             let resources = app.path().resource_dir().unwrap_or_default();
             let own_page = app.get_webview_window("main").and_then(|w| w.url().ok());
-            app.manage(Shell { paths: paths.clone(), resources, running: Mutex::new(None), busy: Mutex::new(false), offered: Mutex::new(None), own_page });
+            app.manage(Shell { paths: paths.clone(), resources, running: Mutex::new(None), starting: Mutex::new(None), busy: Mutex::new(false), offered: Mutex::new(None), own_page });
             let handle = app.handle().clone();
             let menu = build_menu(&handle)?;
             TrayIconBuilder::with_id("main")
@@ -826,6 +846,7 @@ pub fn run() {
         RunEvent::Reopen { .. } => show_main(app),
         // Quit from the Dock / the system (no exit code: not our own app.exit): stop MISTER PLIS first
         RunEvent::ExitRequested { api, code: None, .. } => {
+            stop_starting(app);
             let s = shell(app);
             let running = s.running.lock().unwrap().take();
             if let Some(r) = running {

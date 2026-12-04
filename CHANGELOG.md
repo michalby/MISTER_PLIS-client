@@ -1,5 +1,13 @@
 # What changed in the MISTER PLIS app
 
+## 0.6.1 — 2026-12-04
+
+- **Too old to run on its own? The first start's choices come back:** when the version chosen (Stable, for now)
+  can't run on its own, the window says so above the two choices again, with Beta picked, instead of only *Try
+  again*; until now the choice stayed saved, and only the icon's menu could change it.
+- **Quitting while MISTER PLIS is still starting stops it too:** it went on unseen (an older MISTER PLIS on its own
+  doesn't stop by itself when the app is gone), and the next start ran a second one beside it, on the same folder.
+
 ## 0.6.0 — 2026-12-04
 
 - **MISTER PLIS on its own:** the first start asks the mode as well as Stable / Beta: **with a lab's server** (as

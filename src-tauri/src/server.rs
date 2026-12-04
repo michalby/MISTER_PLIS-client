@@ -121,6 +121,26 @@ pub fn kill(r: &mut Running) {
     let _ = r.child.wait();
 }
 
+/// Stop a MISTER PLIS that is still starting, known only by its process id: the app quits before it answered, and an
+/// older MISTER PLIS doesn't always stop by itself when the app is gone (MISTER_PLIS_SHELL_PID), so it would go on
+/// unseen, on the same folder, beside the next one the app starts.
+pub fn kill_pid(pid: u32) {
+    #[cfg(windows)]
+    let mut c = {
+        let system = std::env::var_os("SystemRoot").map(std::path::PathBuf::from).unwrap_or_else(|| "C:\\Windows".into());
+        let mut c = command(&system.join("System32").join("taskkill.exe"));
+        c.args(["/T", "/F", "/PID"]);
+        c
+    };
+    #[cfg(not(windows))]
+    let mut c = {
+        let mut c = command(std::path::Path::new("/bin/kill"));
+        c.arg("-9");
+        c
+    };
+    let _ = c.arg(pid.to_string()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
 fn client() -> reqwest::blocking::Client {
     reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(30))

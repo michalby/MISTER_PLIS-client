@@ -24,9 +24,24 @@
     show("error");
     $("#error-text").textContent = e.payload.text;
   });
-  listen("need-channel", () => show("channel"));
+  // the first start, or again when the version chosen can't run in the mode chosen (with why, and that choice kept)
+  listen("need-channel", (e) => {
+    const text = e.payload && e.payload.text;
+    $("#notice").hidden = !text;
+    $("#notice").textContent = text || "";
+    if (text) {
+      invoke("shell_info").then((info) => {
+        pick("mode", info.mode || "connected");
+        pick("channel", "beta");
+      });
+    }
+    show("channel");
+  });
 
   // two groups of choices (data-mode, data-channel), one chosen in each; Start sends both
+  const pick = (key, value) => {
+    for (const o of document.querySelectorAll(`[data-${key}]`)) o.setAttribute("aria-checked", String(o.dataset[key] === value));
+  };
   const chosen = (key) => document.querySelector(`[data-${key}][aria-checked="true"]`).dataset[key];
   for (const key of ["mode", "channel"]) {
     for (const b of document.querySelectorAll(`[data-${key}]`)) {
